@@ -169,6 +169,7 @@ nav .plus .i{font-size:32px}
 .mbar{display:grid;grid-template-columns:40px minmax(0,1fr) 92px;gap:10px;align-items:center;min-height:30px}.mbar .num{text-align:right}
 .sum{display:grid;gap:12px;width:100%;text-align:left;background:var(--tint);border-radius:20px;padding:16px 18px;margin-top:26px}
 .sum .t,.mbar .t{background:var(--bg)}
+@media(min-width:760px){.cols2{display:grid;grid-template-columns:1fr 1fr;gap:40px}}@media(max-width:759px){.cols2{display:grid;gap:28px}}.mbar.tinted .t{background:var(--tint)}
 .mbar .t{height:10px;border-radius:0 5px 5px 0;overflow:hidden}.mbar .t span{display:block;height:100%;background:var(--hot);border-radius:0 4px 4px 0}
 .bar .t{grid-column:2/4;height:10px;background:var(--tint);border-radius:0 5px 5px 0;overflow:hidden}
 .bar .t span{display:block;height:100%;background:var(--hot);border-radius:0 4px 4px 0;min-width:3px}
@@ -190,10 +191,6 @@ nav .plus .i{font-size:32px}
 .meter span{display:block;height:100%;background:var(--hot);border-radius:8px}
 .facts{display:grid;grid-template-columns:1fr 1fr;gap:18px 16px}
 .facts .num{display:block;font-size:20px}
-.weeks{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.weeks div{width:46px;text-align:center;font-size:13px;color:var(--soft)}
-.weeks i{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;margin:0 auto 2px;border:2px dashed var(--soft);font-style:normal}
-.weeks .y i{background:var(--hot);color:var(--onhot);border:0}
 .steps{list-style:none;margin:8px 0 0;padding:0}
 .steps li{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1.5px solid var(--line)}
 .steps li>span:nth-child(2){flex:1}
@@ -287,7 +284,7 @@ const ico=n=>`<span class="i" aria-hidden="true">${esc(n)}</span>`;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 
 /* ---------- settings: anything saved is laid over these ---------- */
-const DEFAULTS={cur:'₱',start:{cash:0,card:0,save:0,set:false},goal:{amount:0,date:'2027-12-31',from:''},goals:{gcar:{n:'My own car',i:'directions_car',amount:0,start:0,date:'',o:1}},debts:{},cats:{
+const DEFAULTS={cur:'₱',start:{cash:0,card:0,save:0,set:false},goal:{amount:0,date:'2027-12-31',from:''},goals:{gcar:{n:'My own car',i:'directions_car',amount:0,start:0,date:'',o:1}},debts:{},monthly:{amount:0},cats:{
  food:{k:'out',n:'Food',i:'restaurant',o:1},groc:{k:'out',n:'Groceries',i:'local_grocery_store',o:2},ride:{k:'out',n:'Transport',i:'directions_bus',o:3},
  bills:{k:'out',n:'Bills',i:'bolt',o:4},load:{k:'out',n:'Load and internet',i:'smartphone',o:5},shop:{k:'out',n:'Shopping',i:'shopping_bag',o:6},
  self:{k:'out',n:'Self-care',i:'spa',o:7},health:{k:'out',n:'Health',i:'medical_services',o:8},fun:{k:'out',n:'Fun',i:'movie',o:9},
@@ -325,7 +322,10 @@ const cat=id=>S.cats[id]||{n:'Other',i:'category'};
 const cats=k=>Object.entries(S.cats).filter(([,c])=>c.k==k&&!c.off).sort((a,b)=>(a[1].o||0)-(b[1].o||0));
 function balances(){const b={cash:S.start.cash||0,card:S.start.card||0,save:S.start.save||0};for(const k in S.goals)b[k]=S.goals[k].start||0;
  for(const e of E){if(e.t=='in')b[e.w]=(b[e.w]||0)+e.a;else{b[e.w]=(b[e.w]||0)-e.a;if(e.t=='move')b[e.to]=(b[e.to]||0)+e.a}}return b}
-const intoFund=e=>e.t!='move'?0:e.to=='save'?e.a:e.w=='save'?-e.a:0;
+const intoFund=e=>e.t=='move'&&e.to=='save'?e.a:e.t!='in'&&e.w=='save'?-e.a:0;
+/* all savings together: the move-out fund and every goal */
+const isSaved=k=>k!='cash'&&k!='card';
+function monthSaved(m){let added=0,used=0;for(const e of E){if(!e.d.startsWith(m)||e.t=='in')continue;const from=isSaved(e.w),to=e.t=='move'&&isSaved(e.to);if(to&&!from)added+=e.a;if(from&&!to)used+=e.a}return{added,used,net:added-used}}
 const fundBetween=(a,b)=>E.reduce((s,e)=>e.d>=a&&e.d<b?s+intoFund(e):s,0);
 
 /* ---------- storage: one document per month, one for settings ---------- */
@@ -367,6 +367,7 @@ async function unpack(text){let f;try{f=JSON.parse(text)}catch{}
   if(Object.keys(items).length)await patch(db.collection(root+'/ledger/months').doc(k),{items})}
  const s=f.settings||{},su=s.u||{},mu=rawS.u||{},p={u:{}},newer=(k,have,inc)=>!have||whole(su[k])>(mu[k]||0)||(whole(su[k])==(mu[k]||0)&&flat(inc)>flat(have));
  if(s.start&&newer('start',rawS.start,s.start)){p.start={cash:whole(s.start.cash),card:whole(s.start.card),save:whole(s.start.save),set:true};p.cur=str(s.cur||'₱',4);p.u.start=whole(su.start)}
+ if(s.monthly&&newer('monthly',rawS.monthly,s.monthly)){p.monthly={amount:Math.max(0,whole(s.monthly.amount))};p.u.monthly=whole(su.monthly)}
  if(s.goal&&/^\d{4}-\d\d-\d\d$/.test(s.goal.date)&&newer('goal',rawS.goal,s.goal)){const g=s.goal,e=g.est||{};p.goal={amount:whole(g.amount),date:g.date,from:/^\d{4}-\d\d-\d\d$/.test(g.from)?g.from:today(),est:{rent:str(e.rent,12),mon:str(e.mon,4),stuff:str(e.stuff,12),safe:str(e.safe,12)}};p.u.goal=whole(su.goal)}
  for(const c of Object.keys(s.cats||{})){const v=s.cats[c];if(!okId(c)||!v||!newer('cat'+c,rawS.cats?.[c],v))continue;const o={off:!!v.off};if(v.n){if(!['in','out'].includes(v.k))continue;Object.assign(o,{k:v.k,n:str(v.n,24),i:ICONS.includes(v.i)?v.i:'category',o:Number(v.o)||0})}
   (p.cats??={})[c]=o;p.u['cat'+c]=whole(su['cat'+c])}
@@ -374,7 +375,7 @@ async function unpack(text){let f;try{f=JSON.parse(text)}catch{}
   (p.goals??={})[c]=o;p.u['pot'+c]=whole(su['pot'+c])}
  for(const c of Object.keys(s.debts||{})){const v=s.debts[c];if(!isDebt(c)||!v||!newer('owe'+c,rawS.debts?.[c],v))continue;const o={off:!!v.off};if(v.n)Object.assign(o,{n:str(v.n,30),owed:whole(v.owed),day:Math.min(31,Math.max(0,whole(v.day))),o:Number(v.o)||0});
   (p.debts??={})[c]=o;p.u['owe'+c]=whole(su['owe'+c])}
- if(p.start||p.goal||p.cats||p.goals||p.debts)await patch(db.doc(root+'/settings'),p);
+ if(p.start||p.goal||p.monthly||p.cats||p.goals||p.debts)await patch(db.doc(root+'/settings'),p);
  return added}
 
 /* ---------- matching two devices: one encrypted box, opened only with the person's own code ---------- */
@@ -476,12 +477,31 @@ function days(list){let o='',d='';for(const e of list){if(e.d!=d){d=e.d;const y=
   o+=`<div class="day">${d==today()?'Today':d==plus(today(),-1)?'Yesterday':esc(show(d,{weekday:'long',month:'short',day:'numeric',...y}))}</div>`}o+=entry(e)}return o}
 
 /* ---------- savings maths ---------- */
-function plan(){const saved=balances().save,g=S.goal,t=today(),wk=monday(t),before=saved-fundBetween(wk,'9999');
- const left=Math.max(0,g.amount-saved),days=gap(t,g.date),weeks=Math.max(1,Math.ceil((gap(wk,g.date)+1)/7));
- const target=Math.ceil(Math.max(0,g.amount-before)/weeks/100)*100,now=fundBetween(wk,plus(wk,7));
- let streak=0,w=now>0?wk:plus(wk,-7);while(fundBetween(w,plus(w,7))>0){streak++;w=plus(w,-7)}
- const from=monday(g.from||t),run=Math.floor(gap(from,wk)/7),avg=run>=2?fundBetween(from,wk)/run:0;
- return{saved,left,days,weeks,target,now,streak,wk,from,avg,part:g.amount?Math.max(0,saved/g.amount):0}}
+const monthsLeft=d=>Math.max(1,Math.ceil(gap(today().slice(0,7)+'-01',d)/30.44));
+const monthOff=(m,n)=>{const d=day(m+'-01');d.setMonth(d.getMonth()+n);return iso(d).slice(0,7)};
+function plan(){const saved=balances().save,g=S.goal,t=today(),now=t.slice(0,7);
+ const from=(g.from||t).slice(0,7),run=Math.round(gap(from+'-01',now+'-01')/30.44),avg=run>=1?fundBetween(from+'-01',now+'-01')/run:0;
+ return{saved,left:Math.max(0,g.amount-saved),extra:Math.max(0,saved-g.amount),days:gap(t,g.date),months:monthsLeft(g.date),from,avg,part:g.amount?Math.max(0,saved/g.amount):0}}
+/* what this month would need so that every dated goal is reached in time, counted from the start of the month */
+function suggest(){const m=today().slice(0,7)+'-01',b=balances();let sum=0;
+ const need=(id,amount,date)=>{if(!(amount>0)||!date||date<=today())return;const inMonth=E.reduce((s,e)=>e.d<m||e.t=='in'?s:s+(e.t=='move'&&e.to==id?e.a:0)-(e.w==id?e.a:0),0);sum+=Math.max(0,amount-(b[id]||0)+inMonth)/monthsLeft(date)};
+ need('save',S.goal.amount,S.goal.date);for(const[id,g]of pots())need(id,g.amount,g.date);
+ return Math.ceil(sum/100)*100}
+function challenge(){const m=today().slice(0,7),own=S.monthly.amount,target=own||suggest(),x=monthSaved(m),name=show(m,{month:'long'});
+ const rows=[];for(let i=5;i>=0;i--){const k=monthOff(m,-i);rows.push([k,monthSaved(k)])}
+ while(rows.length>1&&!rows[0][1].added&&!rows[0][1].used)rows.shift();
+ const max=Math.max(1,target,...rows.map(z=>z[1].net));
+ let streak=0,k=x.net>0?m:monthOff(m,-1);while(monthSaved(k).net>0&&streak<600){streak++;k=monthOff(k,-1)}
+ const over=x.net-target;
+ const line=!target?(x.net>0?`You saved ${cash(x.net)} so far. Add any amount, any time.`:'Add whatever you can this month. Any amount counts.')
+  :over>0?`You did it, and saved ${cash(over)} extra. You can keep adding.`:over==0?'You did it! You can still add more.':`${cash(target-Math.max(0,x.net))} to go. Add whatever you can.`;
+ return `<div class="cols2"><div><div class="row"><h2>${esc(name)} challenge</h2><button class="link" data-act="monthly">${target?'Change':'Set an amount'}</button></div>
+ <p><span class="num" style="font-size:32px">${esc(cash(x.net))}</span>${target?` <span class="soft">of ${esc(cash(target))}</span>`:''}</p>
+ ${target?`<div class="meter"><span style="width:${Math.max(0,Math.min(100,x.net/target*100))}%"></span></div>`:''}<p>${esc(line)}</p>
+ ${x.used?`<p class="soft small">Added ${esc(cash(x.added))}, used ${esc(cash(x.used))}</p>`:''}
+ <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn" data-act="addsave">${ico('add')}Add savings</button><button class="btn alt" data-act="use" data-id="">Use or take out</button></div></div>
+ <div><h2>Month by month</h2><div style="margin-top:8px">${rows.map(([k,z])=>`<div class="mbar tinted"><span class="small">${esc(show(k,{month:'short'}))}</span><span class="t"><span style="width:${Math.max(0,z.net/max*100)}%"></span></span><span class="num small">${esc(cash(z.net))}</span></div>`).join('')}</div>
+ <p class="small" style="margin-top:8px">${streak>1?`${streak} months in a row. Keep it going.`:'Your move-out money and all your goals count here.'}</p></div></div>`}
 
 /* ---------- screens ---------- */
 /* one category added up: this month, this year, ever, and the last six months */
@@ -494,7 +514,8 @@ const installed=()=>matchMedia('(display-mode:standalone)').matches||navigator.s
 const apple=/iPad|iPhone/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
 const installCard=()=>!OFFLINE||installed()?'':`<div class="body" style="padding-bottom:20px"><div class="empty"><h2>Put this on your home screen first</h2><p>${apple?'Tap Share, then “Add to Home Screen”, and keep “Open as Web App” on. Then open it from the new pink icon and add your money there. What you type in Safari does not move over.':askInstall?'Then it opens from its own pink icon, with or without internet.':'In Chrome, tap ⋮, then “Add to Home screen”, then “Install”. After that it opens with or without internet.'}</p>${askInstall?'<button class="btn" data-act="install">Install</button>':''}</div></div>`;
 if(OFFLINE){addEventListener('beforeinstallprompt',e=>{e.preventDefault();askInstall=e;if(ready)draw()});addEventListener('appinstalled',()=>{askInstall=null;if(ready)draw()});
- navigator.serviceWorker?.register('sw.js').catch(()=>{});navigator.serviceWorker?.ready.then(()=>{offlineReady=true;if(ready)draw()});navigator.storage?.persist?.()}
+ navigator.serviceWorker?.register('sw.js').catch(()=>{});navigator.serviceWorker?.ready.then(()=>{offlineReady=true;if(ready)draw()});navigator.storage?.persist?.();
+ let had=!!navigator.serviceWorker?.controller;navigator.serviceWorker?.addEventListener('controllerchange',()=>{if(had&&!draft&&!busy)location.reload();had=true})}
 function drawHome(){
  const b=balances(),m=E.filter(e=>e.d.startsWith(month)),out=m.filter(e=>e.t=='out'),sum=l=>l.reduce((s,e)=>s+e.a,0),by={};
  out.forEach(e=>by[e.c]=(by[e.c]||0)+e.a);
@@ -526,7 +547,7 @@ const debtCard=x=>{const[id,d]=x,left=owing(x),done=!left;
  return `<div class="pot"><button class="pick" data-act="debt" data-id="${esc(id)}"><span class="ic">${ico('receipt_long')}</span><span><span class="n">${esc(d.n)}</span><small class="soft">${done?'All paid. Well done!':d.day?`Due every ${ends(d.day)}`:'No due date'}</small></span>${ico('edit')}</button>
  <div class="row"><span><span class="num" style="font-size:22px">${esc(cash(left))}</span> <span class="soft">left of ${esc(cash(d.owed))}</span></span>${done?'':`<button class="btn alt" data-act="debtpay" data-id="${esc(id)}">Pay</button>`}</div><div class="meter" style="margin:4px 0 0"><span style="width:${d.owed?Math.min(100,(d.owed-left)/d.owed*100):0}%"></span></div></div>`};
 const potCard=([id,g],b)=>{const v=b[id]||0,has=g.amount>0,left=Math.max(0,g.amount-v),d=g.date?gap(today(),g.date):0,mon=Math.max(1,d/30.44);
- const line=!has?'Set how much you need':!left?'You have it all. Enjoy it!':g.date&&d>0?`About ${cash(Math.ceil(left/mon/100)*100)} a month until ${show(g.date,{month:'short',year:'numeric'})}`:g.date?'The date has passed. Pick a new one.':`${cash(left)} to go`;
+ const line=!has?'Set how much you need':!left?(v>g.amount?`You have it all, plus ${cash(v-g.amount)} extra`:'You have it all. You can keep adding.'):g.date&&d>0?`About ${cash(Math.ceil(left/mon/100)*100)} a month until ${show(g.date,{month:'short',year:'numeric'})}`:g.date?'The date has passed. Pick a new one.':`${cash(left)} to go`;
  return `<div class="pot"><button class="pick" data-act="pot" data-id="${esc(id)}"><span class="ic">${ico(g.i)}</span><span><span class="n">${esc(g.n)}</span><small class="soft">${esc(line)}</small></span>${ico('edit')}</button>
  <div class="row"><span><span class="num" style="font-size:22px">${esc(cash(v))}</span>${has?` <span class="soft">of ${esc(cash(g.amount))}</span>`:''}</span><button class="btn alt" data-act="potin" data-id="${esc(id)}">${ico('add')}Put in</button></div>${has?`<div class="meter" style="margin:4px 0 0"><span style="width:${Math.max(0,Math.min(100,v/g.amount*100))}%"></span></div>`:''}</div>`};
 function drawMove(){
@@ -534,21 +555,17 @@ function drawMove(){
  if(tab=='moveout')bricksShown=n;
  const pct=Math.min(100,Math.floor(p.part*100)),late=p.days<0,done=has&&p.left==0;
  const steps=[['The front door',.24],['Lights in the windows',.48],['All the walls',.72],['The roof, and you move out',1]];
- const wks=[];for(let w=p.wk;w>=p.from&&wks.length<6;w=plus(w,-7))wks.unshift(w);
- let head=has?`<p>Saved to move out</p><span class="num big">${esc(cash(p.saved))}</span><p>of ${esc(cash(g.amount))}, ${pct}% there</p><p style="margin:12px 0 4px">${done?'Your house is finished. You did it!':`Each brick is ${esc(cash(Math.round(g.amount/50)))}. You have ${n} of 50.`}</p>`
-  :`<p style="margin:6px 0 12px">Every bit you save lays a brick. Pick how much you need and the date, and this turns it into a small amount for each week.</p>`;
+ let head=has?`<p>Saved to move out</p><span class="num big">${esc(cash(p.saved))}</span><p>of ${esc(cash(g.amount))}, ${pct}% there</p><p style="margin:12px 0 4px">${done?`Your house is finished.${p.extra?` You have ${esc(cash(p.extra))} extra, and you can keep adding.`:' You can keep adding.'}`:`Each brick is ${esc(cash(Math.round(g.amount/50)))}. You have ${n} of 50.`}</p>`
+  :`<p style="margin:6px 0 12px">Every bit you save lays a brick. Pick how much you need and the date, and this turns it into a small amount for each month.</p>`;
  $('#moveout').innerHTML=`<div class="top split"><div class="save"><h1>${has?'My <span class="nw">move-out</span> house':'Build your <span class="nw">move-out</span> house'}</h1>${head}
- <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">${has?`<button class="btn" data-act="save">${ico('add')}Put money in</button>${p.saved>0?'<button class="btn pale" data-act="take">Take out</button>':''}`:'<button class="btn" data-act="goal">Set my goal</button>'}</div></div>
+ <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">${has?`<button class="btn" data-act="save">${ico('add')}Put money in</button>${p.saved>0?'<button class="btn pale" data-act="use" data-id="save">Use or take out</button>':''}`:'<button class="btn" data-act="goal">Set my goal</button>'}</div></div>
  ${house(p.part,`House with ${n} of 50 bricks laid`,old!=null&&n>old?old:null)}</div>
- ${has?`<div class="body cols"><div>${done?'':late?`<div class="empty"><p>Your date has passed. Pick a new one to get a fresh weekly amount.</p><button class="btn" data-act="goal">Change my goal</button></div>`:`<h2>This week’s challenge</h2>
- <p style="margin-top:6px">${p.now>=p.target?`Done! You saved ${esc(cash(p.now))} this week.`:`Save ${esc(cash(p.target-Math.max(0,p.now)))} ${p.now>0?'more ':''}by Sunday.`}</p><div class="meter"><span style="width:${Math.max(0,Math.min(100,p.now/p.target*100))}%"></span></div><p class="soft small">${esc(cash(p.now))} of ${esc(cash(p.target))}</p>`}
- <div class="weeks">${wks.map(w=>{const y=fundBetween(w,plus(w,7))>0;return`<div class="${y?'y':''}"><i>${y?ico('check'):''}</i>${w==p.wk?'Now':esc(show(w,{month:'short',day:'numeric'}))}</div>`}).join('')}</div>
- <p class="small" style="margin-top:8px">${p.streak>1?`${p.streak} weeks in a row. Keep it going.`:'Save something each week to grow your streak.'}</p></div>
- <div><div class="row"><h2>The plan</h2><button class="link" data-act="goal">Change</button></div>
- <div class="facts" style="margin:8px 0 22px"><div><span class="soft">Move-out date</span><span class="num">${esc(show(g.date,{month:'short',day:'numeric',year:'numeric'}))}</span></div><div><span class="soft">Time left</span><span class="num">${late?'Passed':p.days<14?p.days+(p.days==1?' day':' days'):p.weeks+' weeks'}</span></div><div><span class="soft">Still to save</span><span class="num">${esc(cash(p.left))}</span></div><div><span class="soft">About each month</span><span class="num">${late||done?'—':esc(cash(Math.ceil(p.left/Math.max(1,p.days/30.44)/100)*100))}</span></div></div>
- ${p.avg>0&&!done?`<p style="margin-bottom:22px">At your usual ${esc(cash(Math.round(p.avg/100)*100))} a week, you finish around <b>${esc(show(plus(today(),Math.min(36500,Math.ceil(p.left/p.avg*7))),{month:'long',year:'numeric'}))}</b>.</p>`:''}
- <h2>What you are building</h2><ul class="steps">${steps.map(([t,f])=>{const d=p.part>=f;return`<li class="${d?'done':''}"><span class="tick">${d?ico('check'):''}</span><span>${t}</span><span class="num">${esc(cash(Math.round(g.amount*f)))}</span></li>`}).join('')}</ul></div></div>`:''}
- <div class="body" id="dreams"${has?' style="padding-top:8px"':''}><div><h2>Saving for my future</h2><div class="pots">${(b=>pots().map(x=>potCard(x,b)).join(''))(balances())}</div><button class="btn alt" style="margin-top:16px" data-act="potn">${ico('add')}Add a savings goal</button></div>
+ <div class="body">${challenge()}</div>
+ ${has?`<div class="body cols" style="padding-top:8px"><div>${late&&!done?`<div class="empty" style="margin-bottom:18px"><p>Your date has passed. Pick a new one to get a fresh monthly amount.</p><button class="btn" data-act="goal">Change my goal</button></div>`:''}<div class="row"><h2>The plan</h2><button class="link" data-act="goal">Change</button></div>
+ <div class="facts" style="margin:8px 0 22px"><div><span class="soft">Move-out date</span><span class="num">${esc(show(g.date,{month:'short',day:'numeric',year:'numeric'}))}</span></div><div><span class="soft">Time left</span><span class="num">${late?'Passed':p.days<14?p.days+(p.days==1?' day':' days'):p.months+(p.months==1?' month':' months')}</span></div><div><span class="soft">Still to save</span><span class="num">${esc(cash(p.left))}</span></div><div><span class="soft">About each month</span><span class="num">${late||done?'—':esc(cash(Math.ceil(p.left/p.months/100)*100))}</span></div></div>
+ ${p.avg>0&&!done?`<p style="margin-bottom:22px">At your usual ${esc(cash(Math.round(p.avg/100)*100))} a month, you finish around <b>${esc(show(plus(today(),Math.min(36500,Math.ceil(p.left/p.avg*30.44))),{month:'long',year:'numeric'}))}</b>.</p>`:''}</div>
+ <div><h2>What you are building</h2><ul class="steps">${steps.map(([t,f])=>{const d=p.part>=f;return`<li class="${d?'done':''}"><span class="tick">${d?ico('check'):''}</span><span>${t}</span><span class="num">${esc(cash(Math.round(g.amount*f)))}</span></li>`}).join('')}</ul></div></div>`:''}
+ <div class="body" id="dreams" style="padding-top:8px"><div><h2>Saving for my future</h2><div class="pots">${(b=>pots().map(x=>potCard(x,b)).join(''))(balances())}</div><button class="btn alt" style="margin-top:16px" data-act="potn">${ico('add')}Add a savings goal</button></div>
  <div><div class="row"><h2>What I still owe</h2>${debts().length?`<span class="num" style="font-size:22px">${esc(cash(debts().reduce((s,x)=>s+owing(x),0)))}</span>`:''}</div>${debts().length?`<div class="pots">${debts().map(debtCard).join('')}</div>`:'<p class="soft">Put in a debt and this counts it down each time you pay.</p>'}<button class="btn alt" style="margin-top:16px" data-act="debtn">${ico('add')}Add a debt</button></div></div>`}
 
 function drawSetup(){
@@ -577,7 +594,7 @@ const FORMS={
  entry(){const d=draft,mv=d.t=='move',w=[...new Set([...Object.keys(WAL),...pots().map(x=>x[0]),...(mv?[d.w,d.to]:[])])].map(k=>[k,wal(k)[0]]);
   const sel=(f,l)=>`<label>${l}<select id="f-${f}" data-f="${f}">${w.map(([k,n])=>`<option value="${esc(k)}" ${d[f]==k?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
   return head(d.id&&d.old?'Change entry':mv&&d.to=='save'?'Put money in your house':mv&&isPot(d.to)?'Save for '+wal(d.to)[0]:'Add')+seg('t',[['out','Expense'],['in','Income'],['move','Move']])+amt('a','Amount')
-  +(mv?`<div class="two">${sel('w','From')}${sel('to','To')}</div>`:seg('w',[['cash',d.t=='in'?'Into cash':'Cash','payments'],['card',d.t=='in'?'Into card':'Card','credit_card']])
+  +(mv?`<div class="two">${sel('w','From')}${sel('to','To')}</div>`:seg('w',[['cash',d.t=='in'?'Into cash':'Cash','payments'],['card',d.t=='in'?'Into card':'Card','credit_card'],...(d.t=='out'&&isSaved(d.pot||'cash')?[[d.pot,'Savings','savings']]:[])])+(d.t=='out'&&isSaved(d.w)?`<p class="soft small">This comes out of ${esc(wal(d.w)[0])}.</p>`:'')
    +`<div class="cats" role="group" aria-label="Category">${cats(d.t).concat(d.c&&cat(d.c).off&&cat(d.c).k==d.t?[[d.c,cat(d.c)]]:[]).map(([id,c])=>`<button type="button" data-set="c" data-v="${esc(id)}" aria-pressed="${d.c==id}">${ico(c.i)}${esc(c.n)}</button>`).join('')}<button type="button" data-act="catq">${ico('add')}New</button></div>`)
   +(!mv&&d.t=='out'&&d.c=='debt'&&(debts().length||d.b)?`<label>Which debt is this for?<select id="f-b" data-f="b"><option value="">Not on my list</option>${debts().concat(d.b&&S.debts[d.b]?.off?[[d.b,S.debts[d.b]]]:[]).map(x=>`<option value="${esc(x[0])}" ${d.b==x[0]?'selected':''}>${esc(x[1].n)}, ${esc(cash(owing(x)))} left</option>`).join('')}</select></label>`:'')
   +`<div class="two">${fld('d','Date','type="date" required')}${fld('n','Note','maxlength="80" placeholder="Optional"')}</div>`+foot(d.old?'Save changes':mv?'Move it':d.t=='in'?'Add income':'Add expense')
@@ -596,12 +613,17 @@ FORMS.remind=()=>head('Reminders')+(!canRemind()?`<p>${apple&&!installed()?'Add 
  <div class="rem">${tick('logOn','Write down today’s money, every day')}${fld('logT','Time','type="time"')}</div>
  <div class="rem">${tick('saveOn','Add to my savings, every week')}<div class="two"><label>Day<select id="f-dow" data-f="dow">${WEEK.map((w,i)=>`<option value="${i}" ${draft.dow==i?'selected':''}>${w}</option>`).join('')}</select></label>${fld('saveT','Time','type="time"')}</div></div>
  <div class="rem">${tick('debtOn','A debt is due tomorrow')}${fld('debtT','Time, the day before','type="time"')}${debts().some(x=>x[1].day)?'':'<p class="small">Add a debt with a due day in Savings, so this knows when.</p>'}</div>`+foot('Save reminders')+(anyOn()?'<button type="button" class="link" data-act="remtest">Send me a test</button>':''));
+const potList=()=>[['save','Move-out fund'],...pots().map(([id,g])=>[id,g.n])];
+FORMS.use=()=>{const d=draft,b=balances();return head('Use or take out')+`<label>From<select id="f-from" data-f="from">${potList().map(([id,n])=>`<option value="${esc(id)}" ${d.from==id?'selected':''}>${esc(n)}, ${esc(cash(b[id]||0))}</option>`).join('')}</select></label>
+ <button type="button" class="btn" data-act="usespend">I spent it on something</button><button type="button" class="btn alt" data-act="useback" data-w="cash">Put it back in cash</button><button type="button" class="btn alt" data-act="useback" data-w="card">Put it back on my card</button><p class="err" role="alert" hidden></p>`};
+FORMS.addsave=()=>head('Add savings')+amt('a','Amount')+seg('w',[['cash','From cash','payments'],['card','From card','credit_card']])+`<label>Save it for<select id="f-to" data-f="to">${potList().map(([id,n])=>`<option value="${esc(id)}" ${draft.to==id?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`+fld('d','Date','type="date" required')+foot('Add savings');
+FORMS.monthly=()=>{const g=suggest();return head('Monthly challenge')+`<div><p style="font-weight:700">How much do you want to save each month?</p>${amt('amount','Amount each month')}</div><p class="soft">${g?`Leave it empty to use ${esc(cash(g))}, which is what your goals need this month.`:'Leave it empty if you just want to add what you can.'} You can save more or less in any month.</p>`+foot('Save my challenge')};
 FORMS.debt=()=>{const d=draft;return head(d.id?'Change debt':'New debt')+fld('n','What or who is it for?','maxlength="30" placeholder="Like Phone loan"')+money('owed','How much did you owe before the payments in this app?')+fld('day','Day of the month it is due. You can leave this empty','inputmode="numeric" placeholder="Like 15"')+foot(d.id?'Save debt':'Add debt')+(d.id?'<button type="button" class="link" data-act="debtx">Remove this debt</button>':'')};
 FORMS.link=()=>head(code?'My connected devices':'Connect my phone and iPad')+(code
  ?`<p>Type this code in the app on your other device, under Setup.</p><p class="code">${esc(spaced(code))}</p><p class="small">Keep a copy somewhere safe. It also brings everything back on a new device. Do not share it, because anyone who has it can see your money.</p><p class="small">${esc(syncLine())}</p><p class="err" role="alert" hidden></p><button type="button" class="btn" data-act="codecopy">Copy the code</button><button type="button" class="link" data-act="unlink">Disconnect this device</button>`
  :`<p>Your entries are locked with a private code before they leave this device. You can still add things without internet, and both devices match up when they are online.</p><button type="button" class="btn alt" data-act="codenew">This is my first device</button><div style="display:grid;gap:10px"><h2>This is my second device</h2>${fld('code','Code from your first device','autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-…"')}<p class="small">If you set starting balances on both, the newest ones are kept.</p></div>`+foot('Connect'));
 FORMS.pot=()=>{const d=draft;return head(d.id?'Change savings goal':'New savings goal')+fld('n','What are you saving for?','maxlength="30" placeholder="Like My own car"')+money('amount','How much do you need?')+money('start','Already saved for it')+fld('date','When do you want it? You can leave this empty','type="date"')
- +`<div><p style="font-weight:700;margin-bottom:6px">Picture</p><div class="cats pick">${ICONS.map(i=>`<button type="button" data-set="i" data-v="${i}" aria-label="${i.replace(/_/g,' ')}" aria-pressed="${d.i==i}">${ico(i)}</button>`).join('')}</div></div>`+foot(d.id?'Save goal':'Add goal')+(d.id?`<div class="row"><button type="button" class="link" data-act="potout">Take money out</button><button type="button" class="link" data-act="potx">Remove this goal</button></div>`:'')};
+ +`<div><p style="font-weight:700;margin-bottom:6px">Picture</p><div class="cats pick">${ICONS.map(i=>`<button type="button" data-set="i" data-v="${i}" aria-label="${i.replace(/_/g,' ')}" aria-pressed="${d.i==i}">${ico(i)}</button>`).join('')}</div></div>`+foot(d.id?'Save goal':'Add goal')+(d.id?`<div class="row"><button type="button" class="link" data-act="use" data-id="${esc(d.id)}">Use or take out</button><button type="button" class="link" data-act="potx">Remove this goal</button></div>`:'')};
 FORMS.copy=()=>head('Back up or move my entries')+`<div style="display:grid;gap:10px"><p>Take everything out of this ${OFFLINE?'app':'page'}, so you can keep it safe or put it on your other device.</p>
  ${OFFLINE?'<button type="button" class="btn" data-act="send">Save a backup file</button>':''}<button type="button" class="btn ${OFFLINE?'alt':''}" data-act="clip">Copy everything</button></div>
  <div style="display:grid;gap:12px"><h2>Bring entries in</h2><p>Pick a backup file, or paste what you copied. Entries you already have are not added twice.</p><input id="f-file" type="file" accept=".txt,.json,text/plain,application/json" aria-label="Backup file"><textarea id="f-text" data-f="text" rows="3" placeholder="Paste here" aria-label="Paste your copied entries">${esc(draft.text)}</textarea></div>`+foot('Bring them in');
@@ -621,11 +643,11 @@ const SAVE={
   if(a<=0)return'Type an amount first.';if(!d.d)return'Pick a date.';
   if(d.t=='move'&&d.w==d.to)return'Pick two different places to move between.';
   if(d.t!='move'&&(!d.c||cat(d.c).k!=d.t))return'Pick a category.';
-  if(d.t!='move')localSet('w',d.w);
+  if(d.t!='move'&&!isSaved(d.w))localSet('w',d.w);
   const stamp=d.auto?today():d.d;
   await putEntry({id:d.id,t:d.t,a,w:d.w,to:d.t=='move'?d.to:'',c:d.t=='move'?'':d.c,b:d.t=='out'&&d.c=='debt'?d.b||'':'',d:stamp,n:d.n.trim()},d.old);
   if(!d.old&&stamp.slice(0,7)!=month)month=stamp.slice(0,7);
-  toast(d.old?'Changes saved':d.t=='move'?(d.to=='save'?'Saved to your house':isPot(d.to)?'Saved for '+wal(d.to)[0]:'Moved'):d.t=='in'?'Income added':'Expense added')},
+  toast(d.old?'Changes saved':d.t=='move'?(isSaved(d.to)&&d.to=='save'?'Saved to your house':isPot(d.to)?'Saved for '+wal(d.to)[0]:'Moved'):d.t=='in'?'Income added':'Expense added')},
  async start(d){await putSettings({cur:d.cur.trim()||'₱',start:{cash:cents(d.cash),card:cents(d.card),save:cents(d.save),set:true}});toast('Balances saved')},
  async goal(d){const a=cents(d.amount);if(a<=0)return'Type how much you want to save.';if(!d.date||d.date<=today())return'Pick a date after today.';
   await putSettings({goal:{amount:a,date:d.date,from:S.goal.from||today(),est:{rent:d.rent,mon:d.mon,stuff:d.stuff,safe:d.safe}}});toast('Goal saved');tab='moveout';draw()},
@@ -636,6 +658,8 @@ const SAVE={
   if((d.logOn||d.saveOn||d.debtOn)&&await Notification.requestPermission()!='granted')return'Notifications are blocked. Allow them for Pink money in your device settings, then try again.';
   remind=next;try{await sendReminders(true)}catch{remind=old;return'You need internet to change reminders. Try again when you are online.'}
   localStorage.setItem('pinkmoney-remind',JSON.stringify(next));toast(anyOn()?'Reminders saved':'Reminders turned off')},
+ addsave(d){return SAVE.entry({...d,t:'move'})},
+ async monthly(d){await putSettings({monthly:{amount:cents(d.amount)}});toast('Challenge saved')},
  async debt(d){const n=d.n.trim();if(!n)return'Give this debt a name.';if(cents(d.owed)<=0)return'Type how much you owe.';const day=d.day.trim()?Number(d.day):0;if(!Number.isInteger(day)||day<0||day>31)return'Type a day from 1 to 31, or leave it empty.';
   await putSettings({debts:{[d.id||d.nid]:{n,owed:cents(d.owed),day,o:d.id?S.debts[d.id].o||0:Date.now(),off:false}}});toast('Debt saved')},
  async pot(d){const n=d.n.trim();if(!n)return'Give your goal a name.';if(cents(d.amount)<=0)return'Type how much you need.';if(d.date&&d.date<=today()&&d.date!=S.goals[d.id]?.date)return'Pick a date after today, or leave it empty.';
@@ -661,8 +685,12 @@ const ACT={
  add(){open(newEntry(),'#f-a')},
  income(){open(newEntry({t:'in',w:localGet('w')||'card'}),'#f-a')},
  save(){open(newEntry({t:'move',w:localGet('w')||'card',to:'save'}),'#f-a')},
- take(){open(newEntry({t:'move',w:'save',to:'card'}),'#f-a')},
- edit(b){const e=E.find(x=>x.id==b.dataset.id);if(e)open({form:'entry',...e,to:e.to||'card',c:e.c||'',b:e.b||'',n:e.n||'',a:plain(e.a),old:e.d,auto:false})},
+ addsave(){const w=localGet('w');open({...newEntry({t:'move',w:w=='cash'?'cash':'card',to:'save'}),form:'addsave'},'#f-a')},
+ monthly(){open({form:'monthly',amount:plain(S.monthly.amount)},'#f-amount')},
+ use(b){const l=balances();open({form:'use',from:b.dataset.id||(potList().find(([id])=>l[id]>0)||['save'])[0]})},
+ usespend(){const f=draft.from;open(newEntry({t:'out',w:f,pot:f}),'#f-a')},
+ useback(b){open(newEntry({t:'move',w:draft.from,to:b.dataset.w}),'#f-a')},
+ edit(b){const e=E.find(x=>x.id==b.dataset.id);if(e)open({form:'entry',...e,pot:isSaved(e.w)?e.w:'',to:e.to||'card',c:e.c||'',b:e.b||'',n:e.n||'',a:plain(e.a),old:e.d,auto:false})},
  del(){const e=E.find(x=>x.id==draft.id);if(e)quick(()=>dropEntry(e),()=>toast('Entry deleted',()=>putEntry(e)))},
  start(){open({form:'start',cash:plain(S.start.cash),card:plain(S.start.card),save:plain(S.start.save),cur:S.cur})},
  goal(){const g=S.goal,e=g.est||{};open({form:'goal',amount:plain(g.amount),date:g.date,rent:e.rent||'',mon:e.mon||'3',stuff:e.stuff||'',safe:e.safe||''})},
@@ -680,7 +708,6 @@ const ACT={
  pot(b){const id=b.dataset.id,g=S.goals[id];open({form:'pot',id,n:g.n,i:g.i,amount:plain(g.amount),start:plain(g.start),date:g.date||''})},
  potn(){open({form:'pot',nid:'g'+uid(),n:'',i:'savings',amount:'',start:'',date:''},'#f-n')},
  potin(b){open(newEntry({t:'move',w:localGet('w')||'card',to:b.dataset.id}),'#f-a')},
- potout(){open(newEntry({t:'move',w:draft.id,to:'card'}),'#f-a')},
  potx(){const id=draft.id;if(balances()[id]){fail('This goal still has money in it. Take it out first, or set it to 0.');return}quick(()=>putSettings({goals:{[id]:{off:true}}}),()=>toast('Goal removed',()=>putSettings({goals:{[id]:{off:false}}})))},
  copy(){open({form:'copy',text:''})},
  async clip(){const t=pack();try{await navigator.clipboard.writeText(t);toast('Copied. Paste it in the other one.')}catch{draft.text=t;paint();$('#f-text').select();fail('Copying was blocked. Copy the text in the box yourself.')}},
