@@ -610,7 +610,7 @@ function paint(){$('#dlg').innerHTML=`<form novalidate>${FORMS[draft.form]()}</f
 function open(d,focus){if(!ready||!db){toast(db?'Still loading. Try again in a moment.':'Not connected, so nothing can be saved yet.');return}
  draft=d;paint();if(!$('#dlg').open)$('#dlg').showModal();$('#dlg').scrollTop=0;if(focus)$(focus)?.focus()}
 const shut=()=>$('#dlg').close();
-$('#dlg').addEventListener('close',()=>{draft=null;hot?.snapshot(snap)});
+$('#dlg').addEventListener('close',()=>{if($('#dlg').open)return;draft=null;hot?.snapshot(snap)});
 const newEntry=o=>({form:'entry',id:uid(),old:'',t:'out',a:'',w:localGet('w')||'cash',to:'card',c:'',b:'',d:today(),n:'',auto:true,...o});
 const localGet=k=>{try{return localStorage.getItem('pm-'+k)}catch{}},localSet=(k,v)=>{try{localStorage.setItem('pm-'+k,v)}catch{}};
 function fail(t){const e=$('#dlg .err');if(e){e.textContent=t;e.hidden=false}}
@@ -668,7 +668,7 @@ const ACT={
  goal(){const g=S.goal,e=g.est||{};open({form:'goal',amount:plain(g.amount),date:g.date,rent:e.rent||'',mon:e.mon||'3',stuff:e.stuff||'',safe:e.safe||''})},
  est(){draft.amount=plain(estimate());draft.open=false;paint();$('#f-amount').focus()},
  link(){open({form:'link',code:''})},
- async codenew(b){if(busy)return;busy=true;b.disabled=true;const c=newCode();try{await rpc('get_box',{box:'0'.repeat(64)});localStorage.setItem('pinkmoney-code',c);code=c;await sync();paint();draw()}catch{b.disabled=false;fail('You need internet to connect. Try again when you are online.')}busy=false},
+ async codenew(b){if(busy)return;busy=true;b.disabled=true;const c=newCode();try{await rpc('get_box',{box:'0'.repeat(64)});localStorage.setItem('pinkmoney-code',c);code=c;await sync();if(draft?.form=='link')paint();draw()}catch{b.disabled=false;fail('You need internet to connect. Try again when you are online.')}busy=false},
  async codecopy(){try{await navigator.clipboard.writeText(spaced(code));toast('Code copied')}catch{fail('Copying was blocked. Write the code down instead.')}},
  unlink(){localStorage.removeItem('pinkmoney-code');code='';keys=null;syncState='';shut();draw();toast('Disconnected. Your entries are still here.')},
  remind(){open({form:'remind',logOn:anyOn()?remind.log.on:true,logT:remind.log.t,saveOn:anyOn()?remind.save.on:true,saveT:remind.save.t,dow:String(remind.save.dow),debtOn:anyOn()?remind.debt.on:true,debtT:remind.debt.t})},
