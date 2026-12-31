@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-offline><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vt55uFyXvZUMqZEabQkt1QiEjxiCqNwFPzsUctYNkqg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://uwqgkolixnzbasrkyzqg.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<html lang="en" data-offline><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-J8sVJEDAlJTv7aguP/43TXK7pOzYFjFRQnFjVaJrweU='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://uwqgkolixnzbasrkyzqg.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <title>What’s mine</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#9fd4f9">
@@ -206,6 +206,12 @@ nav .plus .i{font-size:32px}
 /* sub-pages, planner */
 .planseg button{font-size:15px;gap:4px;padding:0 2px}@media(max-width:400px){.planseg button{font-size:14px}.planseg .i{font-size:20px}}
 .little .house{max-width:230px}@media(min-width:760px){.little .house{max-width:340px}}
+.planseg.four{max-width:640px}@media(max-width:759px){.planseg.four button{flex-direction:column;font-size:14px;gap:2px;padding:7px 0}}@media(max-width:380px){.planseg.four button{font-size:13px}}
+.gym{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}.gym button{min-height:62px;border-radius:16px;background:var(--tint);display:grid;justify-items:center;align-content:center;gap:2px}.gym small{font-size:13px}.gym b,.gym .i{height:24px;line-height:24px}
+.gym [aria-pressed=true]{background:var(--hot);color:var(--onhot)}.gym .now{box-shadow:inset 0 0 0 2px var(--hot)}.gym :disabled{opacity:.5;cursor:default}
+.buy{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;min-height:50px;padding:6px 0;border-bottom:1.5px solid var(--line)}.buy .n{font-weight:700}
+.box{width:28px;height:28px;border-radius:9px;border:2px solid var(--soft);display:grid;place-items:center}.buy[aria-pressed=true] .box{background:var(--hot);border-color:var(--hot);color:var(--onhot)}.box .i{font-size:20px}.buy[data-act=buy][aria-pressed=true] .n{text-decoration:line-through}
+.how{margin:8px 0 0;padding-left:22px;display:grid;gap:8px}.how li::marker{font-weight:800;color:var(--hot)}
 .gapped h2{margin-bottom:6px}
 .back{display:flex;align-items:center;gap:2px;font-weight:800;min-height:44px;margin:-8px 0 4px -6px;padding-right:12px}
 .hub{display:grid;gap:14px}
@@ -376,6 +382,7 @@ const THING={
  notes:v=>({t:str(v.t,120),b:str(v.b,20000),pin:!!v.pin}),
  events:v=>isDay(v.d)&&{t:str(v.t,120),d:v.d,h:/^([01]\d|2[0-3]):[0-5]\d$/.test(v.h)?v.h:'',n:str(v.n,500),r:['day','week','month','year'].includes(v.r)?v.r:'',a:Number.isInteger(v.a)&&v.a>=0&&v.a<=40320?v.a:-1},
  vaults:v=>isB64(v.s,100)&&isB64(v.iv,100)&&isB64(v.k,200)&&Number.isInteger(v.n)&&v.n>=1e5&&v.n<=5e6&&{s:v.s,n:v.n,iv:v.iv,k:v.k},
+ ticks:v=>({on:!!v.on}),meals:v=>okId(v.p)&&{p:v.p},
  pw:v=>okId(v.v)&&isB64(v.iv,100)&&isB64(v.d,20000)&&{v:v.v,iv:v.iv,d:v.d}};
 function cleanThing(kind,id,v){if(!okId(id)||!v||typeof v!='object')return null;const u=whole(v.u);if(v.x)return{x:true,u};const c=THING[kind](v);return c?{...c,u,x:false}:null}
 const live=kind=>Object.entries(rawT[kind]||{}).filter(([,v])=>v&&!v.x);
@@ -619,7 +626,7 @@ function drawHome(){
  <div class="flow"><div><span class="soft">Money in</span><span class="num" style="color:var(--in)">${esc(cash(sum(m.filter(e=>e.t=='in'))))}</span></div><div><span class="soft">Money out</span><span class="num">${esc(cash(sum(out)))}</span></div></div>
  ${rows.length?rows.map(([c,a])=>`<button class="bar" data-act="cat" data-c="${esc(c)}">${ico(cat(c).i)}<span class="name">${esc(cat(c).n)}</span><span class="num">${esc(cash(a))}</span><span class="t"><span style="width:${a/max*100}%"></span></span></button>`).join(''):`<div class="empty"><p>No spending written down for ${esc(show(month,{month:'long'}))}. Add an expense and you will see where your money goes here.</p><button class="btn alt" data-act="add">${ico('add')}Add an expense</button></div>`}
  ${S.cats.parents.off?'':`<button class="sum" data-act="cat" data-c="parents"><span style="display:flex;gap:10px;align-items:center">${ico(S.cats.parents.i)}<b>${esc(S.cats.parents.n)}</b></span>${threeSums('parents')}</button>`}</div>
- <div style="display:grid;gap:28px">${soon.length?`<div><div class="row"><h2>Coming up</h2><button class="link" data-go="planner" data-sub="cal">Calendar</button></div>${soon.map(x=>plan1(x,1)).join('')}</div>`:''}<button class="mini" data-go="moveout" data-sub="house">${house(p.part,'Move-out house')}<span style="padding-bottom:12px"><b>${S.goal.amount?'Moving out':'Plan your move'}</b><br>${S.goal.amount?`<span class="num">${esc(cash(p.saved))}</span> <span class="soft">of ${esc(cash(S.goal.amount))}</span>`:'<span class="soft">Set how much you want to save</span>'}</span></button>
+ <div style="display:grid;gap:28px">${soon.length?`<div><div class="row"><h2>Coming up</h2><button class="link" data-go="planner" data-sub="cal">Calendar</button></div>${soon.map(x=>plan1(x,1)).join('')}</div>`:''}${DIET?dietCard():''}<button class="mini" data-go="moveout" data-sub="house">${house(p.part,'Move-out house')}<span style="padding-bottom:12px"><b>${S.goal.amount?'Moving out':'Plan your move'}</b><br>${S.goal.amount?`<span class="num">${esc(cash(p.saved))}</span> <span class="soft">of ${esc(cash(S.goal.amount))}</span>`:'<span class="soft">Set how much you want to save</span>'}</span></button>
  ${pots().filter(([k,g])=>g.amount||b[k]).length?`<div>${pots().filter(([k,g])=>g.amount||b[k]).map(([k,g])=>`<button class="bar" data-go="moveout" data-sub="goals">${ico(g.i)}<span class="name">${esc(g.n)}</span><span class="num">${esc(cash(b[k]))}</span><span class="t"><span style="width:${g.amount?Math.max(0,Math.min(100,b[k]/g.amount*100)):0}%"></span></span></button>`).join('')}</div>`:''}
  <div><div class="row"><h2>Latest</h2>${E.length?'<button class="link" data-go="history">See all</button>':''}</div>${E.length?days(E.slice(0,6)):'<p class="soft">Everything you add shows up here.</p>'}</div></div></div>`}
 
@@ -674,10 +681,12 @@ const SAVINGS={challenge:()=>subTop('Savings','Monthly challenge')+`<div class="
  debts:()=>subTop('Savings','What I still owe',debts().length?`<p class="num" style="font-size:32px;margin-top:6px">${esc(cash(debts().reduce((s,x)=>s+owing(x),0)))}</p>`:'')+`<div class="body" id="owed"><div>${debts().length?`<div class="pots">${debts().map(debtCard).join('')}</div>`:'<p class="soft">Put in a debt and this counts it down each time you pay.</p>'}<button class="btn alt" style="margin-top:16px" data-act="debtn">${ico('add')}Add a debt</button></div></div>`};
 function drawMove(){$('#moveout').innerHTML=(Object.hasOwn(SAVINGS,sub)?SAVINGS[sub]:drawHub)()}
 
+/* ---------- diet: one main and one side a week, and a workout tick for each day (pink app only) ---------- */
+const DIET=false,drawDiet=()=>'',dietCard=()=>'';
 /* ---------- planner: calendar, notes, passwords ---------- */
 let calMonth=today().slice(0,7),calDay=today();
-const PLAN=[['cal','Calendar','calendar_month'],['notes','Notes','sticky_note_2'],['pw','Passwords','key']];
-const planTop=()=>`<div class="top"><h1>Planner</h1><div class="seg planseg" style="margin-top:14px;max-width:560px">${PLAN.map(([k,t,i])=>`<button data-go="planner" data-sub="${k}" aria-pressed="${sub==k}">${ico(i)}${t}</button>`).join('')}</div></div>`;
+const PLAN=[['cal','Calendar','calendar_month'],['notes','Notes','sticky_note_2'],['pw','Passwords','key'],...(DIET?[['diet','Diet','restaurant']]:[])];
+const planTop=()=>`<div class="top"><h1>Planner</h1><div class="seg planseg ${DIET?'four':''}" style="margin-top:14px;max-width:560px">${PLAN.map(([k,t,i])=>`<button data-go="planner" data-sub="${k}" aria-pressed="${sub==k}">${ico(i)}${t}</button>`).join('')}</div></div>`;
 const daySub=()=>{const l=agenda(calDay,calDay);return`<div class="row"><h2>${esc(calDay==today()?'Today':show(calDay,{weekday:'long',month:'short',day:'numeric'}))}</h2><button class="link" data-act="eventn">Add</button></div>${l.length?l.map(x=>plan1(x)).join(''):'<p class="soft">Nothing on this day.</p>'}`};
 function drawCal(){const[y,m]=calMonth.split('-').map(Number),n=lastDay(y,m),lead=new Date(y,m-1,1).getDay(),by={};for(const x of agenda(calMonth+'-01',calMonth+'-'+n))(by[x.d]??=[]).push(x);
  const next=agenda(plus(today(),1),plus(today(),45)).slice(0,5);
@@ -698,13 +707,13 @@ function drawPw(){const v=live('vaults'),n=live('pw').length;
  ${locked().length?`<div class="empty"><p>Some passwords were saved with another passphrase.</p><button class="btn alt" data-act="unlock">Unlock those too</button></div>`:''}
  ${finder('pq','Search your passwords')}<div id="plist">${pwList()}</div><p class="soft small">This locks by itself after 3 minutes without a tap, or 2 minutes after you leave the app.</p></div>`}
 let planned='';
-function drawPlanner(){if(!PLAN.some(x=>x[0]==sub))sub='cal';
+function drawPlanner(){if(!PLAN.some(x=>x[0]==sub))sub='cal';if(sub=='diet'&&document.activeElement?.id=='swap')return;
  const key=sub+(sub=='pw'?[...unlocked.keys()].join()+locked().length+!!live('vaults').length:'');
  /* while someone is searching, only the list under the box changes */
  if(key==planned&&sub=='notes'&&$('#nlist')){$('#nlist').innerHTML=noteList();return}
  if(key==planned&&sub=='pw'&&$('#plist')){$('#plist').innerHTML=pwList();return}
  planned=key;
- $('#planner').innerHTML=planTop()+(sub=='cal'?drawCal():sub=='notes'?`<div class="body" style="gap:18px">${finder('nq','Search your notes')}<div id="nlist"></div></div>`:drawPw());
+ $('#planner').innerHTML=planTop()+(sub=='cal'?drawCal():sub=='diet'?drawDiet():sub=='notes'?`<div class="body" style="gap:18px">${finder('nq','Search your notes')}<div id="nlist"></div></div>`:drawPw());
  if(sub=='notes')$('#nlist').innerHTML=noteList()}
 
 function drawSetup(){
@@ -716,7 +725,7 @@ function drawSetup(){
 
 function draw(){
  $$('main>section').forEach(s=>s.hidden=s.id!=tab);
- $('nav .plus').setAttribute('aria-label',tab!='planner'?'Add money in or out':sub=='notes'?'Write a note':sub=='pw'?'Add a password':'Add an event');
+ $('nav .plus').setAttribute('aria-label',tab!='planner'?'Add money in or out':sub=='notes'?'Write a note':sub=='pw'?'Add a password':sub=='diet'?'Add grocery spending':'Add an event');
  $$('nav [data-go]').forEach(b=>b.dataset.go==(tab=='history'?'home':tab)?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  if(!ready){if(!$('#home').innerHTML)$('#home').innerHTML='<div class="top"><h1>What’s mine</h1><p style="margin-top:8px">Opening…</p></div>';return}
  ({home:drawHome,history:drawHistory,moveout:drawMove,planner:drawPlanner,setup:drawSetup})[tab]()}
@@ -865,7 +874,12 @@ async function quick(f,msg){if(busy)return;busy=true;try{await f();shut();msg()}
 
 /* ---------- actions ---------- */
 const ACT={
- plus(){if(tab!='planner')return ACT.add();if(sub=='notes')return ACT.noten();if(sub=='cal')return ACT.eventn();if(!live('vaults').length)return ACT.vaultn();unlocked.size?ACT.pwn():ACT.unlock()},
+ plus(){if(tab!='planner')return ACT.add();if(sub=='notes')return ACT.noten();if(sub=='cal')return ACT.eventn();if(sub=='diet')return ACT.groc();if(!live('vaults').length)return ACT.vaultn();unlocked.size?ACT.pwn():ACT.unlock()},
+ groc(){open(newEntry({c:S.cats.groc&&!S.cats.groc.off?'groc':'food',a:plain(listCost(mealOf(dietWeek))),n:'Groceries for the week'}),'#f-a')},
+ dprev(){dietWeek=plus(dietWeek,-7);draw()},dnext(){dietWeek=plus(dietWeek,7);draw()},
+ async tickIt(id,sel){try{await putThing('ticks',id,{on:!onTick(id)});draw();$(sel)?.focus({preventScroll:true})}catch{toast('Not saved. Try again.')}},
+ gym(b){ACT.tickIt('m'+b.dataset.d.replace(/-/g,''),`#${tab} [data-act=gym][data-d="${b.dataset.d}"]`)},
+ buy(b){ACT.tickIt('g'+weekId(dietWeek).slice(1)+b.dataset.f,`#planner [data-f=${b.dataset.f}]`)},
  back(){go(tab=='history'?'home':tab)},
  note(b){const n=rawT.notes?.[b.dataset.id];if(!n||n.x)return;const d={form:'note',id:b.dataset.id,old:true,t:n.t,b:n.b,pin:!!n.pin};d.was=noteFlat(d);open(d)},
  noten(){open({form:'note',id:'n'+uid(),old:false,t:'',b:'',pin:false,was:''},'#f-b')},
@@ -939,6 +953,7 @@ $('#dlg').addEventListener('toggle',e=>{if(draft&&e.target.tagName=='DETAILS')dr
 $('#dlg').addEventListener('submit',e=>{e.preventDefault();submit()});
 $('#dlg').addEventListener('cancel',e=>{if(busy)e.preventDefault()});
 $('#dlg').addEventListener('change',async e=>{if(e.target.id!='f-file'||!e.target.files[0])return;const d=draft,t=await e.target.files[0].text();if(draft===d){d.text=t;$('#f-text').value=t}});
+document.addEventListener('change',e=>{if(e.target.id!='swap')return;const p=e.target.value;e.target.blur();putThing('meals',weekId(dietWeek),{p}).then(()=>{draw();toast('Meal changed')}).catch(()=>toast('Not saved. Try again.'))});
 document.addEventListener('input',e=>{if(e.target.id=='nq')$('#nlist').innerHTML=noteList();if(e.target.id=='pq')$('#plist').innerHTML=pwList()});
 ['q','fw','fc'].forEach(i=>$('#'+i).addEventListener('input',()=>ready&&drawHistory()));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ready)draw()});
