@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-offline><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LMRLsPDLThNerFnYAwgiuz1nZXcdJ6RKoPByezGBg5E='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://uwqgkolixnzbasrkyzqg.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<html lang="en" data-offline><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+MVGnndnf8CgR+Lb9K3csfv8WoRIsSecHjA91K8JSbY='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://uwqgkolixnzbasrkyzqg.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <title>What’s mine</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#9fd4f9">
@@ -214,6 +214,8 @@ nav .plus .i{font-size:32px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:44px;padding:0 14px;border-radius:22px;background:var(--tint);font-weight:700;font-size:15px}.chips [aria-pressed=true]{background:var(--hot);color:var(--onhot)}
 .vid{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 4px}.vid a{text-decoration:none}.vid p{flex-basis:100%}
 .how{margin:8px 0 0;padding-left:22px;display:grid;gap:8px}.how li::marker{font-weight:800;color:var(--hot)}
+.ate{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:10px;align-items:center;min-height:52px;border-bottom:1.5px solid var(--line);overflow-wrap:anywhere}.chips .i{font-size:18px;vertical-align:-4px;margin-right:4px}.sum .chips button{background:var(--bg)}
+.tot{margin:8px 0}.tot div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1.5px solid var(--line)}.tot dd{margin:0;flex:none}
 .gapped h2{margin-bottom:6px}
 .back{display:flex;align-items:center;gap:2px;font-weight:800;min-height:44px;margin:-8px 0 4px -6px;padding-right:12px}
 .hub{display:grid;gap:14px}
@@ -385,13 +387,14 @@ const THING={
  events:v=>isDay(v.d)&&{t:str(v.t,120),d:v.d,h:/^([01]\d|2[0-3]):[0-5]\d$/.test(v.h)?v.h:'',n:str(v.n,500),r:['day','week','month','year'].includes(v.r)?v.r:'',a:Number.isInteger(v.a)&&v.a>=0&&v.a<=40320?v.a:-1},
  vaults:v=>isB64(v.s,100)&&isB64(v.iv,100)&&isB64(v.k,200)&&Number.isInteger(v.n)&&v.n>=1e5&&v.n<=5e6&&{s:v.s,n:v.n,iv:v.iv,k:v.k},
  ticks:v=>({on:!!v.on}),meals:v=>okId(v.p)&&{p:v.p},
+ ate:v=>isDay(v.d)&&Number.isInteger(v.c)&&v.c>0&&v.c<=9999&&{d:v.d,n:str(v.n,80),c:v.c,...Object.fromEntries(['g','p','f'].map(k=>[k,Number.isInteger(v[k])&&v[k]>0&&v[k]<=9999?v[k]:0]))},
  pw:v=>okId(v.v)&&isB64(v.iv,100)&&isB64(v.d,20000)&&{v:v.v,iv:v.iv,d:v.d}};
 function cleanThing(kind,id,v){if(!okId(id)||!v||typeof v!='object')return null;const u=whole(v.u);if(v.x)return{x:true,u};const c=THING[kind](v);return c?{...c,u,x:false}:null}
 const live=kind=>Object.entries(rawT[kind]||{}).filter(([,v])=>v&&!v.x);
 const thingStamp=(kind,id)=>Math.max(Date.now(),(rawT[kind]?.[id]?.u||0)+2);
 const putThing=(kind,id,v)=>patch(db.doc(root+'/things'),{[kind]:{[id]:{...v,u:thingStamp(kind,id),x:false}}});
 /* what was written is blanked, not only hidden */
-const BLANK={notes:{t:'',b:''},events:{t:'',n:''},vaults:{s:'',iv:'',k:''},pw:{iv:'',d:''}};
+const BLANK={notes:{t:'',b:''},events:{t:'',n:''},vaults:{s:'',iv:'',k:''},pw:{iv:'',d:''},ate:{n:''}};
 const dropThing=(kind,id)=>patch(db.doc(root+'/things'),{[kind]:{[id]:{...BLANK[kind],x:true,u:thingStamp(kind,id)}}});
 function packThings(){const o={};for(const kind in THING){const l={};for(const id in rawT[kind]||{}){const c=cleanThing(kind,id,rawT[kind][id]);if(c)l[id]=c}if(Object.keys(l).length)o[kind]=l}return Object.keys(o).length?{things:o}:{}}
 async function unpackThings(f){const p={};let n=0;if(!f||typeof f!='object')return 0;
@@ -407,24 +410,26 @@ function falls(e,d){if(e.d==d)return true;if(!e.r||d<e.d)return false;const[y,m,
 const dueOn=(w,d)=>w.due?falls({d:w.due,r:w.every},d):w.day>0&&(([y,m,x])=>x==Math.min(w.day,lastDay(y,m)))(d.split('-').map(Number));
 const hasDue=w=>!!(w.due||w.day);
 function nextDue(w){if(!hasDue(w))return'';if(w.due&&(!w.every||w.due>today()))return w.due;for(let i=0;i<370;i++){const d=plus(today(),i);if(dueOn(w,d))return d}return''}
+/* when a debt alerts: on the day at its own time, the day before at the time in Reminders. Older debts get both */
+const DEBTAL=[['both','On the day and the day before'],['day','On the day'],['before','The day before'],['','No notification']];
+const isClock=h=>/^([01]\d|2[0-3]):[0-5]\d$/.test(h||''),debtAl=w=>DEBTAL.some(x=>x[0]===w.al)?w.al:'both',debtAt=w=>isClock(w.at)?w.at:'08:00';
 const OFTEN=[['','Only once'],['week','Every week'],['2week','Every 2 weeks'],['half','Twice a month, on the 15th and last day'],['month','Every month'],['year','Every year']];
 const firstDay=n=>{if(n)for(let i=0;i<70;i++){const d=plus(today(),i);if(Number(d.slice(8))==n)return d}return''};
 const often=w=>w.due?w.every:w.day?'month':'';
 /* everything on the calendar from one day to another: events, debts and the move-out date */
 function agenda(a,b,only){const ev=live('events'),ow=only?[]:debts().filter(x=>hasDue(x[1])&&owing(x)),out=[];
  for(let d=a;d<=b;d=plus(d,1)){const l=[];for(const[id,e]of ev)if(falls(e,d))l.push({d,h:e.h,t:e.t,i:'event',id,e});
-  {for(const[id,w]of ow)if(dueOn(w,d))l.push({d,h:'',t:`${w.n} is due`,i:'receipt_long',go:'debts',id})}
+  {for(const[id,w]of ow)if(dueOn(w,d))l.push({d,h:'',t:`${w.n} is due`,i:'receipt_long',go:'debts',id,w})}
   if(!only&&S.goal.amount&&S.goal.date==d)l.push({d,h:'',t:'Move-out day',i:'cottage',go:'house',id:'move'});
   out.push(...l.sort((p,q)=>p.h.localeCompare(q.h)||p.t.localeCompare(q.t)))}return out}
 const clock=h=>{const[a,b]=h.split(':').map(Number);return`${a%12||12}:${String(b).padStart(2,'0')} ${a<12?'AM':'PM'}`};
 const near=d=>d==today()?'Today':d==plus(today(),1)?'Tomorrow':show(d,{weekday:'short',month:'short',day:'numeric',...(d.slice(0,4)==today().slice(0,4)?{}:{year:'numeric'})});
 const REPEAT={day:'every day',week:'every week',month:'every month',year:'every year'};
-const plan1=(x,date)=>`<button class="ent" ${x.e?`data-act="event" data-id="${esc(x.id)}"`:`data-go="moveout" data-sub="${x.go}"`}><span class="ic">${ico(x.i)}</span><span><span class="n">${esc(x.t||'No name')}</span><small class="name">${esc([date&&near(x.d),x.h?clock(x.h):x.e?'All day':'',x.e?.r&&REPEAT[x.e.r],x.e?.n].filter(Boolean).join(', '))}</small></span>${x.e?.a>=0?ico('notifications'):''}</button>`;
+const plan1=(x,date)=>`<button class="ent" ${x.e?`data-act="event" data-id="${esc(x.id)}"`:`data-go="moveout" data-sub="${x.go}"`}><span class="ic">${ico(x.i)}</span><span><span class="n">${esc(x.t||'No name')}</span><small class="name">${esc([date&&near(x.d),x.h?clock(x.h):x.e?'All day':'',x.e?.r&&REPEAT[x.e.r],x.e?.n].filter(Boolean).join(', '))}</small></span>${x.e?.a>=0||(x.w&&debtAl(x.w)&&remind.debt.on)?ico('notifications'):''}</button>`;
 /* the next alerts, as [minute, id] for the server and the words kept on this device */
 function alerts(){const now=Date.now(),l=[],add=(x,h,before)=>{const[y,m,d]=x.d.split('-').map(Number),[a,b]=h.split(':').map(Number),at=before<0?new Date(y,m-1,d-1,a,b).getTime():new Date(y,m-1,d,a,b).getTime()-before*6e4;if(at>now)l.push([Math.floor(at/6e4),x.id+'.'+x.d.replace(/-/g,'').slice(2),x])};
  if(remind.cal.on)for(const x of agenda(today(),plus(today(),150),true))if(x.e.a>=0)add(x,x.h||'08:00',x.e.a);
- /* debts: the day before, at the time picked in Reminders */
- if(remind.debt.on)for(const x of agenda(today(),plus(today(),150)))if(x.go=='debts')add(x,remind.debt.t,-1);
+ if(remind.debt.on)for(const x of agenda(today(),plus(today(),150)))if(x.go=='debts'){const k=debtAl(x.w);if(k=='both'||k=='day')add(x,debtAt(x.w),0);if(k=='both'||k=='before')add(x,remind.debt.t,-1)}
  return l.sort((a,b)=>a[0]-b[0]).slice(0,100)}
 
 /* ---------- passwords: locked with a passphrase that is never saved anywhere ---------- */
@@ -471,7 +476,7 @@ async function unpack(text){let f;try{f=JSON.parse(text)}catch{}
   (p.cats??={})[c]=o;p.u['cat'+c]=whole(su['cat'+c])}
  for(const c of Object.keys(s.goals||{})){const v=s.goals[c];if(!isPot(c)||!v||!newer('pot'+c,rawS.goals?.[c],v))continue;const o={off:!!v.off};if(v.n)Object.assign(o,{n:str(v.n,30),i:ICONS.includes(v.i)?v.i:'savings',amount:whole(v.amount),start:whole(v.start),date:/^\d{4}-\d\d-\d\d$/.test(v.date)?v.date:'',o:Number(v.o)||0});
   (p.goals??={})[c]=o;p.u['pot'+c]=whole(su['pot'+c])}
- for(const c of Object.keys(s.debts||{})){const v=s.debts[c];if(!isDebt(c)||!v||!newer('owe'+c,rawS.debts?.[c],v))continue;const o={off:!!v.off};if(v.n)Object.assign(o,{n:str(v.n,30),owed:whole(v.owed),day:Math.min(31,Math.max(0,whole(v.day))),o:Number(v.o)||0},v.due===undefined?{}:{due:isDay(v.due)?v.due:'',every:OFTEN.some(x=>x[0]==v.every)?v.every:''});
+ for(const c of Object.keys(s.debts||{})){const v=s.debts[c];if(!isDebt(c)||!v||!newer('owe'+c,rawS.debts?.[c],v))continue;const o={off:!!v.off};if(v.n)Object.assign(o,{n:str(v.n,30),owed:whole(v.owed),day:Math.min(31,Math.max(0,whole(v.day))),o:Number(v.o)||0},v.due===undefined?{}:{due:isDay(v.due)?v.due:'',every:OFTEN.some(x=>x[0]==v.every)?v.every:''},v.al===undefined?{}:{al:debtAl(v),at:debtAt(v)});
   (p.debts??={})[c]=o;p.u['owe'+c]=whole(su['owe'+c])}
  if(p.start||p.goal||p.monthly||p.cats||p.goals||p.debts)await patch(db.doc(root+'/settings'),p);
  return added+await unpackThings(f.things)}
@@ -513,6 +518,13 @@ const syncLine=()=>!code?'':syncState=='ok'?`Matched with your other device ${Da
 const REMIND={log:{on:false,t:'20:00'},save:{on:false,t:'20:00',dow:0},debt:{on:false,t:'20:00'},cal:{on:false}};
 const canRemind=()=>'PushManager'in window&&'Notification'in window&&!!navigator.serviceWorker;
 let remind=REMIND,remindChain=Promise.resolve();if(OFFLINE&&SYNC)try{remind=lay(REMIND,JSON.parse(localStorage.getItem('mineblue-remind')||'{}'))}catch{}
+/* ask this device for permission, then set the alerts for what was just saved */
+async function askBell(){if(!OFFLINE||!SYNC)return'';if(canRemind())try{if(await Notification.requestPermission()=='granted')return'on'}catch{}return'blocked'}
+async function ringOn(k,bell,plain){if(bell!='on')return toast(bell?'Saved, but this device does not allow notifications from the app.':plain);
+ if(!remind[k].on){remind={...remind,[k]:{...remind[k],on:true}};localStorage.setItem('mineblue-remind',JSON.stringify(remind))}
+ let ok=true;try{await sendReminders(true)}catch{ok=false}toast(ok?'Saved. You will get a notification.':'Saved. The notification gets set when you have internet.')}
+/* each device has to allow its own notifications */
+const nudge=()=>OFFLINE&&SYNC&&canRemind()&&(!remind.debt.on||Notification.permission!='granted')&&debts().some(x=>hasDue(x[1])&&owing(x)&&debtAl(x[1]))?`<div class="empty"><p>Alerts for your debts are off on this device.</p><button class="btn" data-act="remind">${ico('notifications')}Turn on alerts</button></div>`:'';
 const anyOn=()=>remind.log.on||remind.save.on||remind.debt.on||remind.cal.on;
 const b64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 /* keep the server's list the same as this device's settings and debts */
@@ -680,7 +692,7 @@ function drawHouse(){
  <div><h2>What you are building</h2><ul class="steps">${steps.map(([t,f])=>{const d=p.part>=f;return`<li class="${d?'done':''}"><span class="tick">${d?ico('check'):''}</span><span>${t}</span><span class="num">${esc(cash(Math.round(g.amount*f)))}</span></li>`}).join('')}</ul></div></div>`:''}`}
 const SAVINGS={challenge:()=>subTop('Savings','Monthly challenge')+`<div class="body">${challenge()}</div>`,house:drawHouse,
  goals:()=>subTop('Savings','Saving for my future')+`<div class="body" id="dreams"><div><div class="pots">${(b=>pots().map(x=>potCard(x,b)).join(''))(balances())}</div><button class="btn alt" style="margin-top:16px" data-act="potn">${ico('add')}Add a savings goal</button></div></div>`,
- debts:()=>subTop('Savings','What I still owe',debts().length?`<p class="num" style="font-size:32px;margin-top:6px">${esc(cash(debts().reduce((s,x)=>s+owing(x),0)))}</p>`:'')+`<div class="body" id="owed"><div>${debts().length?`<div class="pots">${debts().map(debtCard).join('')}</div>`:'<p class="soft">Put in a debt and this counts it down each time you pay.</p>'}<button class="btn alt" style="margin-top:16px" data-act="debtn">${ico('add')}Add a debt</button></div></div>`};
+ debts:()=>subTop('Savings','What I still owe',debts().length?`<p class="num" style="font-size:32px;margin-top:6px">${esc(cash(debts().reduce((s,x)=>s+owing(x),0)))}</p>`:'')+`<div class="body" id="owed">${nudge()}<div>${debts().length?`<div class="pots">${debts().map(debtCard).join('')}</div>`:'<p class="soft">Put in a debt and this counts it down each time you pay.</p>'}<button class="btn alt" style="margin-top:16px" data-act="debtn">${ico('add')}Add a debt</button></div></div>`};
 function drawMove(){$('#moveout').innerHTML=(Object.hasOwn(SAVINGS,sub)?SAVINGS[sub]:drawHub)()}
 
 /* ---------- diet: one main and one side a week, and a workout tick for each day (pink app only) ---------- */
@@ -694,7 +706,7 @@ function drawCal(){const[y,m]=calMonth.split('-').map(Number),n=lastDay(y,m),lea
  const next=agenda(plus(today(),1),plus(today(),45)).slice(0,5);
  return`<div class="body cols"><div><div class="mon"><button data-act="cprev" aria-label="Month before">${ico('chevron_left')}</button><h2>${esc(show(calMonth,{month:'long',year:'numeric'}))}</h2><button data-act="cnext" aria-label="Month after">${ico('chevron_right')}</button>${calMonth!=today().slice(0,7)?'<button class="link" style="width:auto;padding:0 10px" data-act="ctoday">Today</button>':''}</div>
  <div class="cal" role="group" aria-label="Days">${['Su','Mo','Tu','We','Th','Fr','Sa'].map(w=>`<span class="soft small">${w}</span>`).join('')}${'<i></i>'.repeat(lead)}${Array.from({length:n},(_,i)=>{const d=calMonth+'-'+String(i+1).padStart(2,'0'),l=by[d]||[];return`<button data-act="cday" data-d="${d}" aria-pressed="${d==calDay}" class="${d==today()?'now':''}" aria-label="${esc(show(d,{month:'long',day:'numeric'}))}${l.length?`, ${l.length} ${l.length==1?'thing':'things'}`:''}">${i+1}<span class="dots">${l.slice(0,3).map(()=>'<i></i>').join('')}</span></button>`}).join('')}</div></div>
- <div class="gapped" style="display:grid;gap:28px;align-content:start"><div>${daySub()}</div><div><h2>Coming up</h2>${next.length?next.map(x=>plan1(x,1)).join(''):'<p class="soft">Nothing in the next weeks. Tap a day, then Add.</p>'}</div></div></div>`}
+ <div class="gapped" style="display:grid;gap:28px;align-content:start"><div>${daySub()}</div>${nudge()}<div><h2>Coming up</h2>${next.length?next.map(x=>plan1(x,1)).join(''):'<p class="soft">Nothing in the next weeks. Tap a day, then Add.</p>'}</div></div></div>`}
 function noteList(){const q=($('#nq')?.value||'').trim().toLowerCase(),all=live('notes'),l=all.filter(([,n])=>!q||(n.t+' '+n.b).toLowerCase().includes(q)).sort((a,b)=>!!b[1].pin-!!a[1].pin||b[1].u-a[1].u);
  return l.length?`<div class="ncards">${l.map(([id,n])=>`<button class="ncard" data-act="note" data-id="${esc(id)}"><span class="row"><b class="name">${esc(n.t||n.b.trim().split('\n')[0]||'Note')}</b>${n.pin?ico('push_pin'):''}</span>${n.b.trim()&&(n.t||n.b.trim().includes('\n'))?`<span class="clip">${esc(n.t?n.b.trim():n.b.trim().split('\n').slice(1).join('\n').trim())}</span>`:''}<small class="soft">${esc(show(iso(new Date(n.u)),{month:'short',day:'numeric',year:'numeric'}))}</small></button>`).join('')}</div>`
  :all.length?'<div class="empty"><p>No note has that word. Try another one.</p></div>':`<div class="empty"><p>Write down anything you want to remember, like a shopping list or an idea.</p><button class="btn" data-act="noten">${ico('add')}Write a note</button></div>`}
@@ -715,7 +727,7 @@ function drawPlanner(){if(!PLAN.some(x=>x[0]==sub))sub='cal';
  if(key==planned&&sub=='notes'&&$('#nlist')){$('#nlist').innerHTML=noteList();return}
  if(key==planned&&sub=='pw'&&$('#plist')){$('#plist').innerHTML=pwList();return}
  planned=key;
- $('#planner').innerHTML=planTop()+(sub=='cal'?drawCal():sub=='diet'?drawDiet():sub=='notes'?`<div class="body" style="gap:18px">${finder('nq','Search your notes')}<div id="nlist"></div></div>`:drawPw());
+ $('#planner').innerHTML=planTop()+(sub=='cal'?drawCal():sub=='diet'?`<div class="body" style="padding-bottom:0">${dietTabs()}</div>`+(dietView=='toast'?drawToast():dietView=='cal'?drawCals():drawDiet()):sub=='notes'?`<div class="body" style="gap:18px">${finder('nq','Search your notes')}<div id="nlist"></div></div>`:drawPw());
  if(sub=='notes')$('#nlist').innerHTML=noteList()}
 
 function drawSetup(){
@@ -769,14 +781,14 @@ FORMS.remind=()=>head('Reminders')+(!canRemind()?`<p>${apple&&!installed()?'Add 
  :`<p class="soft">Reminders are set on each device. It needs internet to get them.</p>
  <div class="rem">${tick('logOn','Write down today’s money, every day')}${fld('logT','Time','type="time"')}</div>
  <div class="rem">${tick('saveOn','Add to my savings, every week')}<div class="two"><label>Day<select id="f-dow" data-f="dow">${WEEK.map((w,i)=>`<option value="${i}" ${draft.dow==i?'selected':''}>${w}</option>`).join('')}</select></label>${fld('saveT','Time','type="time"')}</div></div>
- <div class="rem">${tick('debtOn','A debt is due tomorrow')}${fld('debtT','Time, the day before','type="time"')}${debts().some(x=>hasDue(x[1]))?'':'<p class="small">Add a debt with a date in Savings, so this knows when.</p>'}</div>
+ <div class="rem">${tick('debtOn','Debts that are due')}${fld('debtT','Time for the day before','type="time"')}${debts().some(x=>hasDue(x[1]))?'':'<p class="small">Add a debt with a date in Savings, so this knows when.</p>'}<p class="small">On the day itself, each debt has its own time. Change it in the debt.</p></div>
  <div class="rem">${tick('calOn','Events in my calendar')}<p class="small">You pick the time in each event. Open the app at least once a month, so far-off ones stay set.</p></div>`+foot('Save reminders')+(anyOn()?'<button type="button" class="link" data-act="remtest">Send me a test</button>':''));
 const potList=()=>[['save','Move-out fund'],...pots().map(([id,g])=>[id,g.n])];
 FORMS.use=()=>{const d=draft,b=balances();return head('Use or take out')+`<label>From<select id="f-from" data-f="from">${potList().map(([id,n])=>`<option value="${esc(id)}" ${d.from==id?'selected':''}>${esc(n)}, ${esc(cash(b[id]||0))}</option>`).join('')}</select></label>
  <button type="button" class="btn" data-act="usespend">I spent it on something</button><button type="button" class="btn alt" data-act="useback" data-w="cash">Put it back in cash</button><button type="button" class="btn alt" data-act="useback" data-w="card">Put it back on my card</button><p class="err" role="alert" hidden></p>`};
 FORMS.addsave=()=>head('Add savings')+amt('a','Amount')+seg('w',[['cash','From cash','payments'],['card','From card','credit_card']])+`<label>Save it for<select id="f-to" data-f="to">${potList().map(([id,n])=>`<option value="${esc(id)}" ${draft.to==id?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`+fld('d','Date','type="date" required')+foot('Add savings');
 FORMS.monthly=()=>{const g=suggest();return head('Monthly challenge')+`<div><p style="font-weight:700">How much do you want to save each month?</p>${amt('amount','Amount each month')}</div><p class="soft">${g?`Leave it empty to use ${esc(cash(g))}, which is what your goals need this month.`:'Leave it empty if you just want to add what you can.'} You can save more or less in any month.</p>`+foot('Save my challenge')};
-FORMS.debt=()=>{const d=draft;return head(d.id?'Change debt':'New debt')+fld('n','What or who is it for?','maxlength="30" placeholder="Like Phone loan"')+money('owed','How much did you owe before the payments in this app?')+fld('due','When should you pay it? You can leave this empty','type="date"')+pick('every','How often?',OFTEN)+'<p class="soft small">If it repeats, pick the first date. It shows in your calendar, and Setup, Reminders can tell you the day before.</p>'+foot(d.id?'Save debt':'Add debt')+(d.id?'<button type="button" class="link" data-act="debtx">Remove this debt</button>':'')};
+FORMS.debt=()=>{const d=draft;return head(d.id?'Change debt':'New debt')+fld('n','What or who is it for?','maxlength="30" placeholder="Like Phone loan"')+money('owed','How much did you owe before the payments in this app?')+fld('due','When should you pay it? You can leave this empty','type="date"')+pick('every','How often?',OFTEN)+(OFFLINE&&SYNC?`<div class="two">${pick('al','Notify me',DEBTAL)}${fld('at','Time on the day','type="time"')}</div>`:'')+`<p class="soft small">If it repeats, pick the first date. It shows in your calendar${OFFLINE&&SYNC?`, and the alerts repeat with it. The day-before alert comes at ${clock(remind.debt.t)}, which you can change in Setup, Reminders`:''}.</p>`+foot(d.id?'Save debt':'Add debt')+(d.id?'<button type="button" class="link" data-act="debtx">Remove this debt</button>':'')};
 FORMS.link=()=>head(code?'My connected devices':'Connect my devices')+(code
  ?`<p>Type this code in the app on your other device, under Setup.</p><p class="code">${esc(spaced(code))}</p><p class="small">Keep a copy somewhere safe. It also brings everything back on a new device. Do not share it, because anyone who has it can see your money.</p><p class="small">${esc(syncLine())}</p><p class="err" role="alert" hidden></p><button type="button" class="btn" data-act="codecopy">Copy the code</button><button type="button" class="link" data-act="unlink">Disconnect this device</button>`
  :`<p>Your entries are locked with a private code before they leave this device. You can still add things without internet, and both devices match up when they are online.</p><button type="button" class="btn alt" data-act="codenew">This is my first device</button><div style="display:grid;gap:10px"><h2>This is my second device</h2>${fld('code','Code from your first device','autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-…"')}<p class="small">If you set starting balances on both, the newest ones are kept.</p></div>`+foot('Connect'));
@@ -787,7 +799,21 @@ FORMS.copy=()=>head('Back up or move my entries')+`<div style="display:grid;gap:
  <div style="display:grid;gap:12px"><h2>Bring entries in</h2><p>Pick a backup file, or paste what you copied. Entries you already have are not added twice.</p><input id="f-file" type="file" accept=".txt,.json,text/plain,application/json" aria-label="Backup file"><textarea id="f-text" data-f="text" rows="3" placeholder="Paste here" aria-label="Paste your copied entries">${esc(draft.text)}</textarea></div>`+foot('Bring them in');
 const area=(f,l,x='')=>`<label>${l}<textarea id="f-${f}" data-f="${f}" ${x}>${esc(draft[f])}</textarea></label>`;
 const pick=(f,l,o)=>`<label>${l}<select id="f-${f}" data-f="${f}">${o.map(([v,t])=>`<option value="${v}" ${String(draft[f])==String(v)?'selected':''}>${t}</option>`).join('')}</select></label>`;
-if(DIET)FORMS.dishes=()=>head('Choose a dish')+`<p class="soft">For ${weekName(dietWeek).toLowerCase()}. Each one makes ${MEALS} small bowls, and your grocery list follows it.</p>`+`<div class="chips" role="group" aria-label="Kind of dish">${[['','All '+Object.keys(MENU).length],...KINDS,...WITH].map(([g,t])=>`<button type="button" data-set="g" data-v="${g}" aria-pressed="${draft.g==g}">${t}</button>`).join('')}</div>`+KINDS.map(([g,t])=>[g,t,Object.entries(MENU).filter(([id,x])=>x[3]==g&&(!draft.g||x[3]==draft.g||draft.g.slice(1)in basket(id)))]).filter(x=>x[2].length).map(([g,t,l])=>`<div><h2>${t}</h2>${l.map(([id,[x,y]])=>`<button type="button" class="set" data-act="dish" data-id="${id}" aria-pressed="${id==mealOf(dietWeek)}"><span class="ic">${ico(id==mealOf(dietWeek)?'check':'restaurant')}</span><span><b>${x[0]}</b><br><span class="soft small">${kcal(x)+kcal(y)} calories, ${protein(id)} g protein, ${esc(cash(listCost(id)))}</span></span>${ico('chevron_right')}</button>`).join('')}</div>`).join('')+'<p class="soft small">All numbers are estimates.</p><p class="err" role="alert" hidden></p>';
+if(DIET)FORMS.dishes=()=>head('Choose a dish')+`<p class="soft">For ${weekName(dietWeek).toLowerCase()}. Each one makes ${MEALS} small bowls, and your grocery list follows it. Prices here are without the loaf.</p>`+`<div class="chips" role="group" aria-label="Kind of dish">${[['','All '+Object.keys(MENU).length],['+prot','High protein'],['+fib','High fiber'],['+cheap','Cheapest'],...KINDS,...WITH].map(([g,t])=>`<button type="button" data-set="g" data-v="${g}" aria-pressed="${draft.g==g}">${t}</button>`).join('')}</div>`+KINDS.map(([g,t])=>[g,t,Object.entries(MENU).filter(([id,x])=>x[3]==g&&(!draft.g||x[3]==draft.g||(draft.g=='+prot'?protein(id)>=18:draft.g=='+fib'?fiber(id)>=5:draft.g=='+cheap'?dishCost(id)<=19500:draft.g.slice(1)in basket(id))))]).filter(x=>x[2].length).map(([g,t,l])=>`<div><h2>${t}</h2>${l.map(([id,[x,y]])=>`<button type="button" class="set" data-act="dish" data-id="${id}" aria-pressed="${id==mealOf(dietWeek)}"><span class="ic">${ico(id==mealOf(dietWeek)?'check':'restaurant')}</span><span><b>${x[0]}</b><br><span class="soft small">${kcal(x)+kcal(y)} calories, ${protein(id)} g protein, ${fiber(id)} g fiber, ${esc(cash(dishCost(id)))}</span></span>${ico('chevron_right')}</button>`).join('')}</div>`).join('')+'<p class="soft small">All numbers are estimates.</p><p class="err" role="alert" hidden></p>';
+if(DIET)Object.assign(FORMS,{
+ toasts:()=>head('Choose a toast')+`<p class="soft">Breakfast for ${weekName(dietWeek).toLowerCase()}. The price is for 7 mornings, without the loaf.</p><div>${Object.entries(TOAST).map(([id,d])=>`<button type="button" class="set" data-act="toast" data-id="${id}" aria-pressed="${id==toastOf(dietWeek)}"><span class="ic">${ico(id==toastOf(dietWeek)?'check':'restaurant')}</span><span><b>${d[0]}</b><br><span class="soft small">${plate(d)} calories, ${plateProtein(d)} g protein, ${plateFiber(d)} g fiber, ${esc(cash(toastCost(id)))}</span></span>${ico('chevron_right')}</button>`).join('')}</div><p class="soft small">All numbers are estimates.</p><p class="err" role="alert" hidden></p>`,
+ eat:()=>head('Log food')+seg('k',[['g','By weight'],['m','A meal'],['c','Calories']])
+  +(draft.k=='g'?`<label>Food<select id="f-food" data-f="food"><option value="">Choose a food</option><option value="label" ${draft.food=='label'?'selected':''}>Not here, I have the package</option>${EATS.map(([g,l])=>`<optgroup label="${g}">${l.map(([n])=>`<option ${draft.food==n?'selected':''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}</select></label>${draft.food=='label'?fld('n','What is it?','maxlength="80"')+fld('per','Calories in 100 g, from the label','inputmode="decimal"')+`<div class="two">${fld('p','Protein in 100 g','inputmode="decimal" placeholder="Optional"')}${fld('b','Fiber in 100 g','inputmode="decimal" placeholder="Optional"')}</div>`:''}`+fld('g','Grams on the scale','inputmode="numeric"')
+   :draft.k=='m'?`<label>Meal<select id="f-meal" data-f="meal">${[['Toasts',Object.keys(TOAST)],['Lunch and snack',Object.keys(MORE)],['Dinner bowls, with the side',Object.keys(MENU)]].map(([g,l])=>`<optgroup label="${g}">${l.map(id=>`<option value="${id}" ${draft.meal==id?'selected':''}>${esc((plates[id]||MENU[id][0])[0])}</option>`).join('')}</optgroup>`).join('')}</select></label>`+pick('x','How much?',[['0.5','Half'],['1','One serving'],['1.5','One and a half'],['2','Two servings'],['3','Three servings']])
+   :fld('n','What did you eat?','maxlength="80"')+fld('c','Calories','inputmode="numeric"')+`<div class="two">${fld('p','Protein, grams','inputmode="decimal" placeholder="Optional"')}${fld('b','Fiber, grams','inputmode="decimal" placeholder="Optional"')}</div>`)
+  +`<p id="eatsum" class="num" style="font-size:20px" aria-live="polite">${eatSay()}</p>`+foot('Log it'),
+ cgoal:()=>head('Daily calorie goal')+fld('v','Calories a day','inputmode="numeric" placeholder="Leave empty for no goal"')+`<p>Most adults need somewhere between 1,600 and 3,000 a day. It depends on your age, your body and how much you move. For slow, steady weight loss, a little under what you need is enough.</p><p class="soft small">The lowest goal here is ${num(LOW)}, and that is already too low for many people. Ask a doctor or dietitian for your own number, and always if you are pregnant, have a health condition or have had a hard time with food.</p>`+foot('Save goal')});
+/* what the open Log food form adds up to: name, grams, calories, protein, fiber */
+const eatMath=()=>{const d=draft,n=v=>Number(String(v??'').replace(/[^\d.]/g,''))||0;
+ if(d.k=='m'){const[t,...v]=dishBits(d.meal),x=n(d.x);return[(x==1?'':{'0.5':'Half: ','1.5':'1½ × '}[d.x]||x+' × ')+t,0,...v.map(c=>Math.round(c*x))]}
+ if(d.k=='c')return[d.n.trim(),0,...[d.c,d.p,d.b].map(v=>Math.round(n(v)))];const g=Math.round(n(d.g)),per=d.food=='label'?[d.per,d.p,d.b].map(n):EAT[d.food]||[0,0,0];return[d.food=='label'?d.n.trim():d.food,g,...per.map(v=>Math.round(g*v/100))]};
+const eatSay=()=>{const[,,c,p,f]=eatMath();return c?`About ${num(c)} calories, ${p} g protein, ${f} g fiber`:''};
+if(DIET)FORMS.eat.live=f=>{if(f=='food'){paint();$('#f-food').focus()}else $('#eatsum').textContent=eatSay()};
 FORMS.note=()=>head(draft.old?'Note':'New note')+fld('t','Title','maxlength="120" placeholder="Optional"')+area('b','Note','rows="9" maxlength="20000"')+tick('pin','Keep it at the top')+foot('Save note')+(draft.old?'<button type="button" class="link" data-act="notex">Delete this note</button>':'<p class="soft small">It is also saved when you close this.</p>');
 FORMS.event=()=>{const d=draft;return head(d.old?'Change event':'New event')+fld('t','What is it?','maxlength="120" placeholder="Like Dentist or Pay rent"')+(d.all?fld('d','Date','type="date" required'):`<div class="two">${fld('d','Date','type="date" required')}${fld('h','Time','type="time"')}</div>`)+tick('all','All day')
  +`<div class="two">${pick('r','Repeat',[['','Does not repeat'],['day','Every day'],['week','Every week'],['month','Every month'],['year','Every year']])}${pick('a','Notify me',d.all?[[-1,'No notification'],[0,'That day, 8 AM'],[1440,'The day before, 8 AM'],[2880,'2 days before'],[10080,'A week before']]:[[-1,'No notification'],[0,'When it starts'],[10,'10 minutes before'],[30,'30 minutes before'],[60,'1 hour before'],[180,'3 hours before'],[1440,'The day before'],[10080,'A week before']])}</div>`
@@ -818,14 +844,14 @@ function fail(t){const e=$('#dlg .err');if(e){e.textContent=t;e.hidden=false}}
 let tt;function toast(t,undo){clearTimeout(tt);const b=$('#toast');b.textContent=t;b.style.paddingRight=undo?'8px':'20px';if(undo){const u=document.createElement('button');u.textContent='Undo';u.onclick=()=>{b.hidden=true;undo().catch(()=>toast('Could not undo. Check your internet.'))};b.append(u)}b.hidden=false;tt=setTimeout(()=>b.hidden=true,undo?7000:3500)}
 
 const SAVE={
+ async eat(d){const[n,g,c,p,f]=eatMath();if(d.k=='g'){if(!d.food)return'Choose a food first.';if(d.food=='label'&&!c&&g)return'Type the calories in 100 g from the label.';if(g<1||g>5000)return'Type the grams, from 1 to 5,000.'}if(!n)return'Say what it was.';if(c<1||c>9999)return'Check the numbers. This should come to at least 1 calorie and less than 10,000.';
+  await putThing('ate','a'+uid(),{d:d.day,n,g,c,p:Math.min(p,9999),f:Math.min(f,9999)});toast(`${num(c)} calories logged`)},
+ async cgoal(d){const v=d.v.replace(/[^\d.]/g,'');if(v&&!(Number(v)>=LOW))return`The lowest goal here is ${num(LOW)}. Eating less than that in a day is too little for almost any adult.`;if(Number(v)>6000)return'Type a goal up to 6,000.';await putThing('meals','kcal',{p:String(Math.round(Number(v)||0))});toast(v?'Goal saved':'No goal set')},
  async note(d){if(!d.t.trim()&&!d.b.trim())return'Write something first.';await keepNote(d);toast('Note saved')},
  async event(d){const t=d.t.trim();if(!t)return'Give it a name.';if(!isDay(d.d))return'Pick a date.';if(!d.all&&!d.h)return'Pick a time, or tick All day.';
-  const a=Number(d.a);let bell='';
-  if(a>=0&&OFFLINE&&SYNC){bell='blocked';if(canRemind())try{if(await Notification.requestPermission()=='granted')bell='on'}catch{}}
+  const a=Number(d.a),bell=a>=0?await askBell():'';
   await putThing('events',d.id,{t,d:d.d,h:d.all?'':d.h,n:d.n.trim(),r:d.r,a});calDay=d.d;calMonth=d.d.slice(0,7);
-  if(bell=='on'){if(!remind.cal.on){remind={...remind,cal:{on:true}};localStorage.setItem('mineblue-remind',JSON.stringify(remind))}
-   let ok=true;try{await sendReminders(true)}catch{ok=false}toast(ok?'Saved. You will get a notification.':'Saved. The notification gets set when you have internet.')}
-  else toast(bell?'Saved, but this device does not allow notifications from the app.':'Saved to your calendar')},
+  await ringOn('cal',bell,'Saved to your calendar')},
  async vaultnew(d){const bad=newPass(d);if(bad)return bad;const id='v'+uid(),raw=crypto.getRandomValues(new Uint8Array(32)),v=await wrapVault(id,raw,d.p1);unlocked.set(id,await dataKey(raw));lastUse=Date.now();await putThing('vaults',id,v);await readSecrets();planned='';toast('Passphrase set')},
  async unlock(d){let ok=0;for(const[id,v]of locked()){const raw=await openVault(id,v,d.p1);if(raw){unlocked.set(id,await dataKey(raw));ok++}}if(!ok)return'That passphrase does not open your passwords. Check it and try again.';lastUse=Date.now();await readSecrets();draw()},
  async forgot(d){if(!d.sure)return'Tick the box first if you want to erase them.';const p={pw:{},vaults:{}};for(const k in p)for(const[id]of live(k))p[k][id]={...BLANK[k],x:true,u:thingStamp(k,id)};
@@ -855,8 +881,9 @@ const SAVE={
   localStorage.setItem('mineblue-remind',JSON.stringify(next));toast(anyOn()?'Reminders saved':'Reminders turned off')},
  addsave(d){return SAVE.entry({...d,t:'move'})},
  async monthly(d){await putSettings({monthly:{amount:cents(d.amount)}});toast('Challenge saved')},
- async debt(d){const n=d.n.trim();if(!n)return'Give this debt a name.';if(cents(d.owed)<=0)return'Type how much you owe.';if(d.every&&!d.due)return'Pick the first date to pay, or choose Only once.';if(d.due&&!isDay(d.due))return'Pick a date.';const day=d.due&&d.every=='month'?Number(d.due.slice(8)):0;
-  await putSettings({debts:{[d.id||d.nid]:{n,owed:cents(d.owed),day,due:d.due,every:d.due?d.every:'',o:d.id?S.debts[d.id].o||0:Date.now(),off:false}}});toast('Debt saved')},
+ async debt(d){const n=d.n.trim(),ring=d.due&&d.al;if(!n)return'Give this debt a name.';if(cents(d.owed)<=0)return'Type how much you owe.';if(d.every&&!d.due)return'Pick the first date to pay, or choose Only once.';if(d.due&&!isDay(d.due))return'Pick a date.';const day=d.due&&d.every=='month'?Number(d.due.slice(8)):0;
+  const bell=ring?await askBell():'';
+  await putSettings({debts:{[d.id||d.nid]:{n,owed:cents(d.owed),day,due:d.due,every:d.due?d.every:'',al:d.al,at:isClock(d.at)?d.at:'08:00',o:d.id?S.debts[d.id].o||0:Date.now(),off:false}}});await ringOn('debt',bell,'Debt saved')},
  async pot(d){const n=d.n.trim();if(!n)return'Give your goal a name.';if(cents(d.amount)<=0)return'Type how much you need.';if(d.date&&d.date<=today()&&d.date!=S.goals[d.id]?.date)return'Pick a date after today, or leave it empty.';
   await putSettings({goals:{[d.id||d.nid]:{n,i:d.i,amount:cents(d.amount),start:cents(d.start),date:d.date,o:d.id?S.goals[d.id].o||0:Date.now(),off:false}}});toast('Goal saved')},
  async copy(d){if(!d.text.trim())return'Pick a file or paste your entries first.';const n=await unpack(d.text);if(n===null)return'That is not a backup from this app. Copy everything again and paste all of it.';toast(n?`${n} ${n==1?'entry':'entries'} brought in`:'All up to date')},
@@ -877,8 +904,16 @@ async function quick(f,msg){if(busy)return;busy=true;try{await f();shut();msg()}
 
 /* ---------- actions ---------- */
 const ACT={
- plus(){if(tab!='planner')return ACT.add();if(sub=='notes')return ACT.noten();if(sub=='cal')return ACT.eventn();if(sub=='diet')return ACT.groc();if(!live('vaults').length)return ACT.vaultn();unlocked.size?ACT.pwn():ACT.unlock()},
- groc(){open(newEntry({c:S.cats.groc&&!S.cats.groc.off?'groc':'food',a:plain(listCost(mealOf(dietWeek))),n:'Groceries for the week'}),'#f-a')},
+ plus(){if(tab!='planner')return ACT.add();if(sub=='notes')return ACT.noten();if(sub=='cal')return ACT.eventn();if(sub=='diet')return dietView=='cal'?ACT.eat():ACT.groc({dataset:{k:dietView}});if(!live('vaults').length)return ACT.vaultn();unlocked.size?ACT.pwn():ACT.unlock()},
+ groc(b){const t=b?.dataset.k=='toast';open(newEntry({c:S.cats.groc&&!S.cats.groc.off?'groc':'food',a:plain(t?toastCost(toastOf(dietWeek)):listCost(mealOf(dietWeek))),n:t?'Breakfast groceries':'Groceries for the week'}),'#f-a')},
+ dview(b){dietView=b.dataset.v;eatDay=today();draw();$(`#planner [data-act=dview][data-v=${dietView}]`)?.focus({preventScroll:true})},
+ toasts(){open({form:'toasts'})},
+ async toast(b){const p=b.dataset.id;if(busy)return;busy=true;try{await putThing('meals','b'+dietWeek.replace(/-/g,''),{p});shut();draw();scrollTo(0,0);toast(`${weekName(dietWeek)}: ${TOAST[p][0]}`)}catch{fail('Not saved. Try again.')}busy=false},
+ eprev(){eatDay=plus(eatDay,-1);draw()},enext(){if(eatDay<today())eatDay=plus(eatDay,1);draw()},
+ eat(b){open({form:'eat',k:'g',food:'',g:'',n:'',per:'',c:'',p:'',b:'',meal:toastOf(monday(today())),x:'1',day:b?.dataset.d||eatDay})},
+ async ate(b){const id='a'+uid(),c=Number(b.dataset.c);if(busy)return;busy=true;try{await putThing('ate',id,{d:eatDay,n:b.dataset.n,g:0,c,p:Number(b.dataset.p)||0,f:Number(b.dataset.b)||0});draw();toast(`${num(c)} calories logged`,async()=>{await dropThing('ate',id);draw()})}catch{toast('Not saved. Try again.')}busy=false},
+ async atex(b){const id=b.dataset.id,{d,n,g,c,p=0,f=0}=rawT.ate[id];if(busy)return;busy=true;try{await dropThing('ate',id);draw();toast('Removed',async()=>{await putThing('ate',id,{d,n,g,c,p,f});draw()})}catch{toast('Not removed. Try again.')}busy=false},
+ cgoal(){open({form:'cgoal',v:calGoal()?String(calGoal()):''},'#f-v')},
  dishes(){open({form:'dishes',g:''})},
  async dish(b){const p=b.dataset.id,w=weekId(dietWeek);if(busy)return;busy=true;try{await putThing('meals',w,{p});shut();draw();scrollTo(0,0);toast(`${weekName(dietWeek)}: ${MENU[p][0][0]}`)}catch{fail('Not saved. Try again.')}busy=false},
  dprev(){dietWeek=plus(dietWeek,-7);draw()},dnext(){dietWeek=plus(dietWeek,7);draw()},
@@ -921,8 +956,8 @@ const ACT={
  unlink(){localStorage.removeItem('mineblue-code');code='';keys=null;syncState='';shut();draw();toast('Disconnected. Your entries are still here.')},
  remind(){open({form:'remind',logOn:anyOn()?remind.log.on:true,logT:remind.log.t,saveOn:anyOn()?remind.save.on:true,saveT:remind.save.t,dow:String(remind.save.dow),debtOn:anyOn()?remind.debt.on:true,debtT:remind.debt.t,calOn:anyOn()?remind.cal.on:true})},
  async remtest(){try{const sub=await(await navigator.serviceWorker.ready).pushManager.getSubscription();await rpc('test_reminder',{ep:sub.endpoint});toast('A test is coming within a minute or two.')}catch{fail('Could not ask for a test. Check your internet.')}},
- debt(b){const id=b.dataset.id,d=S.debts[id];open({form:'debt',id,n:d.n,owed:plain(d.owed),due:d.due||firstDay(d.day),every:often(d)})},
- debtn(){open({form:'debt',nid:'d'+uid(),n:'',owed:'',due:'',every:''},'#f-n')},
+ debt(b){const id=b.dataset.id,d=S.debts[id];open({form:'debt',id,n:d.n,owed:plain(d.owed),due:d.due||firstDay(d.day),every:often(d),al:debtAl(d),at:debtAt(d)})},
+ debtn(){open({form:'debt',nid:'d'+uid(),n:'',owed:'',due:'',every:'',al:'both',at:'08:00'},'#f-n')},
  debtpay(b){open(newEntry({c:'debt',b:b.dataset.id}),'#f-a')},
  debtx(){const id=draft.id;quick(()=>putSettings({debts:{[id]:{off:true}}}),()=>toast('Debt removed. Payments stay in your history.',()=>putSettings({debts:{[id]:{off:false}}})))},
  pot(b){const id=b.dataset.id,g=S.goals[id];open({form:'pot',id,n:g.n,i:g.i,amount:plain(g.amount),start:plain(g.start),date:g.date||''})},
@@ -951,7 +986,7 @@ document.addEventListener('click',ev=>{
   const y=$('#dlg').scrollTop;paint();$('#dlg').scrollTop=y;$(`#dlg [data-set="${f}"][data-v="${CSS.escape(b.dataset.v)}"]`)?.focus({preventScroll:true});hot?.snapshot(snap)}
  else if(b.dataset.go){if(b.dataset.go=='history'){$('#fw').value='';$('#fc').value='';$('#q').value=''}go(b.dataset.go,b.dataset.sub)}
  else if(b.dataset.act)ACT[b.dataset.act](b)});
-$('#dlg').addEventListener('input',e=>{const f=e.target.dataset.f;if(!f||!draft)return;draft[f]=e.target.type=='checkbox'?e.target.checked:e.target.value;if(f=='all'){draft.a=draft.a=='-1'?'-1':draft.all?'0':'60';paint();$('#f-all').focus()}if(f=='d')draft.auto=false;
+$('#dlg').addEventListener('input',e=>{const f=e.target.dataset.f;if(!f||!draft)return;draft[f]=e.target.type=='checkbox'?e.target.checked:e.target.value;if(f=='all'){draft.a=draft.a=='-1'?'-1':draft.all?'0':'60';paint();$('#f-all').focus()}if(f=='d')draft.auto=false;FORMS[draft.form].live?.(f);
  if(f=='date')$$('[data-set=date]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==draft.date));
  if($('#est'))$('#est').textContent='Use '+cash(estimate());hot?.snapshot(snap)});
 $('#dlg').addEventListener('toggle',e=>{if(draft&&e.target.tagName=='DETAILS')draft.open=e.target.open},true);
