@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-offline><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8Updd9xSOLqHTvWQcTjUGdplM5KFb3znHS8CRLaJMVg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://uwqgkolixnzbasrkyzqg.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<html lang="en" data-offline><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-S/2JBLIdpPHj6ieRmpe3RlbYWRO5rSTGNqmfGs6afFc='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://uwqgkolixnzbasrkyzqg.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <title>What’s mine</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffb3cf">
@@ -393,11 +393,18 @@ async function unpackThings(f){const p={};let n=0;if(!f||typeof f!='object')retu
 /* ---------- calendar ---------- */
 const lastDay=(y,m)=>new Date(y,m,0).getDate();
 function falls(e,d){if(e.d==d)return true;if(!e.r||d<e.d)return false;const[y,m,x]=d.split('-').map(Number),[,m0,x0]=e.d.split('-').map(Number),on=()=>x==Math.min(x0,lastDay(y,m));
- return e.r=='day'||(e.r=='week'?gap(e.d,d)%7==0:e.r=='month'?on():m==m0&&on())}
+ return e.r=='day'||(e.r=='2week'?gap(e.d,d)%14==0:e.r=='half'?x==15||x==lastDay(y,m):e.r=='week'?gap(e.d,d)%7==0:e.r=='month'?on():m==m0&&on())}
+/* when a debt is due: a date with an optional repeat, or the day of the month older entries have */
+const dueOn=(w,d)=>w.due?falls({d:w.due,r:w.every},d):w.day>0&&(([y,m,x])=>x==Math.min(w.day,lastDay(y,m)))(d.split('-').map(Number));
+const hasDue=w=>!!(w.due||w.day);
+function nextDue(w){if(!hasDue(w))return'';if(w.due&&(!w.every||w.due>today()))return w.due;for(let i=0;i<370;i++){const d=plus(today(),i);if(dueOn(w,d))return d}return''}
+const OFTEN=[['','Only once'],['week','Every week'],['2week','Every 2 weeks'],['half','Twice a month, on the 15th and last day'],['month','Every month'],['year','Every year']];
+const firstDay=n=>{if(n)for(let i=0;i<70;i++){const d=plus(today(),i);if(Number(d.slice(8))==n)return d}return''};
+const often=w=>w.due?w.every:w.day?'month':'';
 /* everything on the calendar from one day to another: events, debts and the move-out date */
-function agenda(a,b,only){const ev=live('events'),ow=only?[]:debts().filter(x=>x[1].day&&owing(x)),out=[];
+function agenda(a,b,only){const ev=live('events'),ow=only?[]:debts().filter(x=>hasDue(x[1])&&owing(x)),out=[];
  for(let d=a;d<=b;d=plus(d,1)){const l=[];for(const[id,e]of ev)if(falls(e,d))l.push({d,h:e.h,t:e.t,i:'event',id,e});
-  if(ow.length){const[y,m,x]=d.split('-').map(Number);for(const[id,w]of ow)if(x==Math.min(w.day,lastDay(y,m)))l.push({d,h:'',t:`${w.n} is due`,i:'receipt_long',go:'debts',id})}
+  {for(const[id,w]of ow)if(dueOn(w,d))l.push({d,h:'',t:`${w.n} is due`,i:'receipt_long',go:'debts',id})}
   if(!only&&S.goal.amount&&S.goal.date==d)l.push({d,h:'',t:'Move-out day',i:'cottage',go:'house',id:'move'});
   out.push(...l.sort((p,q)=>p.h.localeCompare(q.h)||p.t.localeCompare(q.t)))}return out}
 const clock=h=>{const[a,b]=h.split(':').map(Number);return`${a%12||12}:${String(b).padStart(2,'0')} ${a<12?'AM':'PM'}`};
@@ -405,8 +412,10 @@ const near=d=>d==today()?'Today':d==plus(today(),1)?'Tomorrow':show(d,{weekday:'
 const REPEAT={day:'every day',week:'every week',month:'every month',year:'every year'};
 const plan1=(x,date)=>`<button class="ent" ${x.e?`data-act="event" data-id="${esc(x.id)}"`:`data-go="moveout" data-sub="${x.go}"`}><span class="ic">${ico(x.i)}</span><span><span class="n">${esc(x.t||'No name')}</span><small class="name">${esc([date&&near(x.d),x.h?clock(x.h):x.e?'All day':'',x.e?.r&&REPEAT[x.e.r],x.e?.n].filter(Boolean).join(', '))}</small></span>${x.e?.a>=0?ico('notifications'):''}</button>`;
 /* the next alerts, as [minute, id] for the server and the words kept on this device */
-function alerts(){const now=Date.now(),l=[];for(const x of agenda(today(),plus(today(),150),true)){if(!(x.e.a>=0))continue;
-  const[y,m,d]=x.d.split('-').map(Number),[h,n]=(x.h||'08:00').split(':').map(Number),at=new Date(y,m-1,d,h,n).getTime()-x.e.a*6e4;if(at>now)l.push([Math.floor(at/6e4),x.id+'.'+x.d.replace(/-/g,'').slice(2),x])}
+function alerts(){const now=Date.now(),l=[],add=(x,h,before)=>{const[y,m,d]=x.d.split('-').map(Number),[a,b]=h.split(':').map(Number),at=before<0?new Date(y,m-1,d-1,a,b).getTime():new Date(y,m-1,d,a,b).getTime()-before*6e4;if(at>now)l.push([Math.floor(at/6e4),x.id+'.'+x.d.replace(/-/g,'').slice(2),x])};
+ if(remind.cal.on)for(const x of agenda(today(),plus(today(),150),true))if(x.e.a>=0)add(x,x.h||'08:00',x.e.a);
+ /* debts: the day before, at the time picked in Reminders */
+ if(remind.debt.on)for(const x of agenda(today(),plus(today(),150)))if(x.go=='debts')add(x,remind.debt.t,-1);
  return l.sort((a,b)=>a[0]-b[0]).slice(0,100)}
 
 /* ---------- passwords: locked with a passphrase that is never saved anywhere ---------- */
@@ -453,7 +462,7 @@ async function unpack(text){let f;try{f=JSON.parse(text)}catch{}
   (p.cats??={})[c]=o;p.u['cat'+c]=whole(su['cat'+c])}
  for(const c of Object.keys(s.goals||{})){const v=s.goals[c];if(!isPot(c)||!v||!newer('pot'+c,rawS.goals?.[c],v))continue;const o={off:!!v.off};if(v.n)Object.assign(o,{n:str(v.n,30),i:ICONS.includes(v.i)?v.i:'savings',amount:whole(v.amount),start:whole(v.start),date:/^\d{4}-\d\d-\d\d$/.test(v.date)?v.date:'',o:Number(v.o)||0});
   (p.goals??={})[c]=o;p.u['pot'+c]=whole(su['pot'+c])}
- for(const c of Object.keys(s.debts||{})){const v=s.debts[c];if(!isDebt(c)||!v||!newer('owe'+c,rawS.debts?.[c],v))continue;const o={off:!!v.off};if(v.n)Object.assign(o,{n:str(v.n,30),owed:whole(v.owed),day:Math.min(31,Math.max(0,whole(v.day))),o:Number(v.o)||0});
+ for(const c of Object.keys(s.debts||{})){const v=s.debts[c];if(!isDebt(c)||!v||!newer('owe'+c,rawS.debts?.[c],v))continue;const o={off:!!v.off};if(v.n)Object.assign(o,{n:str(v.n,30),owed:whole(v.owed),day:Math.min(31,Math.max(0,whole(v.day))),o:Number(v.o)||0},v.due===undefined?{}:{due:isDay(v.due)?v.due:'',every:OFTEN.some(x=>x[0]==v.every)?v.every:''});
   (p.debts??={})[c]=o;p.u['owe'+c]=whole(su['owe'+c])}
  if(p.start||p.goal||p.monthly||p.cats||p.goals||p.debts)await patch(db.doc(root+'/settings'),p);
  return added+await unpackThings(f.things)}
@@ -503,13 +512,11 @@ async function pushReminders(must){if(!OFFLINE||!SYNC||!canRemind())return;
  if(!anyOn()&&!localStorage.getItem('pinkmoney-remind-sent'))return;
  if(anyOn()&&Notification.permission!='granted'){if(must)throw Error('blocked');return}
  try{const reg=await Promise.race([navigator.serviceWorker.ready,new Promise((_,no)=>setTimeout(()=>no(Error('slow')),8000))]);
-  const names={};for(const x of debts())if(x[1].day&&owing(x))(names[x[1].day]??=[]).push(x[1].n);
-  await(await caches.open('pinknotes')).put('debts',new Response(JSON.stringify(names)));
-  const soon=remind.cal.on?alerts():[];await(await caches.open('pinknotes')).put('cal',new Response(JSON.stringify(Object.fromEntries(soon.map(([,id,x])=>[id,[x.t,x.d,x.h]])))));
+  const soon=alerts();await(await caches.open('pinknotes')).put('cal',new Response(JSON.stringify(Object.fromEntries(soon.map(([,id,x])=>[id,[x.t,x.d,x.h]])))));
   let sub=await reg.pushManager.getSubscription();
   if(!anyOn()){if(sub){await rpc('drop_reminders',{ep:sub.endpoint});await sub.unsubscribe()}localStorage.removeItem('pinkmoney-remind-sent');localStorage.removeItem('pinkmoney-alerts-sent');return}
   sub??=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(await rpc('push_key',{}))});
-  const j=sub.toJSON(),body={ep:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,tz:Intl.DateTimeFormat().resolvedOptions().timeZone,prefs:{log:remind.log,save:remind.save,debt:{...remind.debt,days:Object.keys(names).map(Number)}}},key=flat(body);
+  const j=sub.toJSON(),body={ep:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,tz:Intl.DateTimeFormat().resolvedOptions().timeZone,prefs:{log:remind.log,save:remind.save,debt:{on:false,t:remind.debt.t,days:[]}}},key=flat(body);
   if(must||localStorage.getItem('pinkmoney-remind-sent')!=key){await rpc('set_reminders',body);localStorage.setItem('pinkmoney-remind-sent',key)}
   const list=soon.map(x=>x.slice(0,2)),was=localStorage.getItem('pinkmoney-alerts-sent'),now=j.endpoint+flat(list);
   if(now!=was&&(list.length||was)){if(await rpc('set_alerts',{ep:j.endpoint,alerts:list}))localStorage.setItem('pinkmoney-alerts-sent',now);else{localStorage.removeItem('pinkmoney-remind-sent');throw Error('again')}}
@@ -626,9 +633,9 @@ function drawHistory(){
  const l=E.filter(e=>(q?[e.n,e.t=='move'?'moved saved '+wal(e.w)[0]+' '+wal(e.to)[0]:cat(e.c).n,plain(e.a)].join(' ').toLowerCase().includes(q):e.d.startsWith(month))&&(!w||e.w==w||e.to==w)&&(!c||(e.t!='move'&&e.c==c)));
  $('#list').innerHTML=`${c?`<div class="sum" style="margin-top:16px"><h2>${esc(cat(c).n)}</h2>${threeSums(c)}${sixMonths(c)}</div>`:''}<div style="margin-top:16px">${q?`<h2>${l.length} ${l.length==1?'match':'matches'}</h2>`:monthBar()}</div>${l.length?days(l.slice(0,300)):`<div class="empty" style="margin-top:12px"><p>${q||w||c?'Nothing matches. Try another word or filter.':'Nothing written down this month.'}</p></div>`}`}
 
-const ends=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
+const dueLine=w=>{const n=nextDue(w),r=often(w);if(!n)return'No date set';if(n<today())return`Was due ${near(n)}`;return`Due ${n<=plus(today(),1)?near(n).toLowerCase():near(n)}${r?', '+{week:'every week','2week':'every 2 weeks',half:'twice a month',month:'every month',year:'every year'}[r]:''}`};
 const debtCard=x=>{const[id,d]=x,left=owing(x),done=!left;
- return `<div class="pot"><button class="pick" data-act="debt" data-id="${esc(id)}"><span class="ic">${ico('receipt_long')}</span><span><span class="n">${esc(d.n)}</span><small class="soft">${done?'All paid. Well done!':d.day?`Due every ${ends(d.day)}`:'No due date'}</small></span>${ico('edit')}</button>
+ return `<div class="pot"><button class="pick" data-act="debt" data-id="${esc(id)}"><span class="ic">${ico('receipt_long')}</span><span><span class="n">${esc(d.n)}</span><small class="soft">${done?'All paid. Well done!':dueLine(d)}</small></span>${ico('edit')}</button>
  <div class="row"><span><span class="num" style="font-size:22px">${esc(cash(left))}</span> <span class="soft">left of ${esc(cash(d.owed))}</span></span>${done?'':`<button class="btn alt" data-act="debtpay" data-id="${esc(id)}">Pay</button>`}</div><div class="meter" style="margin:4px 0 0"><span style="width:${d.owed?Math.min(100,(d.owed-left)/d.owed*100):0}%"></span></div></div>`};
 const potCard=([id,g],b)=>{const v=b[id]||0,has=g.amount>0,left=Math.max(0,g.amount-v),d=g.date?gap(today(),g.date):0,mon=Math.max(1,d/30.44);
  const line=!has?'Set how much you need':!left?(v>g.amount?`You have it all, plus ${cash(v-g.amount)} extra`:'You have it all. You can keep adding.'):g.date&&d>0?`About ${cash(Math.ceil(left/mon/100)*100)} a month until ${show(g.date,{month:'short',year:'numeric'})}`:g.date?'The date has passed. Pick a new one.':`${cash(left)} to go`;
@@ -751,14 +758,14 @@ FORMS.remind=()=>head('Reminders')+(!canRemind()?`<p>${apple&&!installed()?'Add 
  :`<p class="soft">Reminders are set on each device. It needs internet to get them.</p>
  <div class="rem">${tick('logOn','Write down today’s money, every day')}${fld('logT','Time','type="time"')}</div>
  <div class="rem">${tick('saveOn','Add to my savings, every week')}<div class="two"><label>Day<select id="f-dow" data-f="dow">${WEEK.map((w,i)=>`<option value="${i}" ${draft.dow==i?'selected':''}>${w}</option>`).join('')}</select></label>${fld('saveT','Time','type="time"')}</div></div>
- <div class="rem">${tick('debtOn','A debt is due tomorrow')}${fld('debtT','Time, the day before','type="time"')}${debts().some(x=>x[1].day)?'':'<p class="small">Add a debt with a due day in Savings, so this knows when.</p>'}</div>
+ <div class="rem">${tick('debtOn','A debt is due tomorrow')}${fld('debtT','Time, the day before','type="time"')}${debts().some(x=>hasDue(x[1]))?'':'<p class="small">Add a debt with a date in Savings, so this knows when.</p>'}</div>
  <div class="rem">${tick('calOn','Events in my calendar')}<p class="small">You pick the time in each event. Open the app at least once a month, so far-off ones stay set.</p></div>`+foot('Save reminders')+(anyOn()?'<button type="button" class="link" data-act="remtest">Send me a test</button>':''));
 const potList=()=>[['save','Move-out fund'],...pots().map(([id,g])=>[id,g.n])];
 FORMS.use=()=>{const d=draft,b=balances();return head('Use or take out')+`<label>From<select id="f-from" data-f="from">${potList().map(([id,n])=>`<option value="${esc(id)}" ${d.from==id?'selected':''}>${esc(n)}, ${esc(cash(b[id]||0))}</option>`).join('')}</select></label>
  <button type="button" class="btn" data-act="usespend">I spent it on something</button><button type="button" class="btn alt" data-act="useback" data-w="cash">Put it back in cash</button><button type="button" class="btn alt" data-act="useback" data-w="card">Put it back on my card</button><p class="err" role="alert" hidden></p>`};
 FORMS.addsave=()=>head('Add savings')+amt('a','Amount')+seg('w',[['cash','From cash','payments'],['card','From card','credit_card']])+`<label>Save it for<select id="f-to" data-f="to">${potList().map(([id,n])=>`<option value="${esc(id)}" ${draft.to==id?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`+fld('d','Date','type="date" required')+foot('Add savings');
 FORMS.monthly=()=>{const g=suggest();return head('Monthly challenge')+`<div><p style="font-weight:700">How much do you want to save each month?</p>${amt('amount','Amount each month')}</div><p class="soft">${g?`Leave it empty to use ${esc(cash(g))}, which is what your goals need this month.`:'Leave it empty if you just want to add what you can.'} You can save more or less in any month.</p>`+foot('Save my challenge')};
-FORMS.debt=()=>{const d=draft;return head(d.id?'Change debt':'New debt')+fld('n','What or who is it for?','maxlength="30" placeholder="Like Phone loan"')+money('owed','How much did you owe before the payments in this app?')+fld('day','Day of the month it is due. You can leave this empty','inputmode="numeric" placeholder="Like 15"')+foot(d.id?'Save debt':'Add debt')+(d.id?'<button type="button" class="link" data-act="debtx">Remove this debt</button>':'')};
+FORMS.debt=()=>{const d=draft;return head(d.id?'Change debt':'New debt')+fld('n','What or who is it for?','maxlength="30" placeholder="Like Phone loan"')+money('owed','How much did you owe before the payments in this app?')+fld('due','When should you pay it? You can leave this empty','type="date"')+pick('every','How often?',OFTEN)+'<p class="soft small">If it repeats, pick the first date. It shows in your calendar, and Setup, Reminders can tell you the day before.</p>'+foot(d.id?'Save debt':'Add debt')+(d.id?'<button type="button" class="link" data-act="debtx">Remove this debt</button>':'')};
 FORMS.link=()=>head(code?'My connected devices':'Connect my phone and iPad')+(code
  ?`<p>Type this code in the app on your other device, under Setup.</p><p class="code">${esc(spaced(code))}</p><p class="small">Keep a copy somewhere safe. It also brings everything back on a new device. Do not share it, because anyone who has it can see your money.</p><p class="small">${esc(syncLine())}</p><p class="err" role="alert" hidden></p><button type="button" class="btn" data-act="codecopy">Copy the code</button><button type="button" class="link" data-act="unlink">Disconnect this device</button>`
  :`<p>Your entries are locked with a private code before they leave this device. You can still add things without internet, and both devices match up when they are online.</p><button type="button" class="btn alt" data-act="codenew">This is my first device</button><div style="display:grid;gap:10px"><h2>This is my second device</h2>${fld('code','Code from your first device','autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-…"')}<p class="small">If you set starting balances on both, the newest ones are kept.</p></div>`+foot('Connect'));
@@ -836,8 +843,8 @@ const SAVE={
   localStorage.setItem('pinkmoney-remind',JSON.stringify(next));toast(anyOn()?'Reminders saved':'Reminders turned off')},
  addsave(d){return SAVE.entry({...d,t:'move'})},
  async monthly(d){await putSettings({monthly:{amount:cents(d.amount)}});toast('Challenge saved')},
- async debt(d){const n=d.n.trim();if(!n)return'Give this debt a name.';if(cents(d.owed)<=0)return'Type how much you owe.';const day=d.day.trim()?Number(d.day):0;if(!Number.isInteger(day)||day<0||day>31)return'Type a day from 1 to 31, or leave it empty.';
-  await putSettings({debts:{[d.id||d.nid]:{n,owed:cents(d.owed),day,o:d.id?S.debts[d.id].o||0:Date.now(),off:false}}});toast('Debt saved')},
+ async debt(d){const n=d.n.trim();if(!n)return'Give this debt a name.';if(cents(d.owed)<=0)return'Type how much you owe.';if(d.every&&!d.due)return'Pick the first date to pay, or choose Only once.';if(d.due&&!isDay(d.due))return'Pick a date.';const day=d.due&&d.every=='month'?Number(d.due.slice(8)):0;
+  await putSettings({debts:{[d.id||d.nid]:{n,owed:cents(d.owed),day,due:d.due,every:d.due?d.every:'',o:d.id?S.debts[d.id].o||0:Date.now(),off:false}}});toast('Debt saved')},
  async pot(d){const n=d.n.trim();if(!n)return'Give your goal a name.';if(cents(d.amount)<=0)return'Type how much you need.';if(d.date&&d.date<=today()&&d.date!=S.goals[d.id]?.date)return'Pick a date after today, or leave it empty.';
   await putSettings({goals:{[d.id||d.nid]:{n,i:d.i,amount:cents(d.amount),start:cents(d.start),date:d.date,o:d.id?S.goals[d.id].o||0:Date.now(),off:false}}});toast('Goal saved')},
  async copy(d){if(!d.text.trim())return'Pick a file or paste your entries first.';const n=await unpack(d.text);if(n===null)return'That is not a backup from this app. Copy everything again and paste all of it.';toast(n?`${n} ${n==1?'entry':'entries'} brought in`:'All up to date')},
@@ -895,8 +902,8 @@ const ACT={
  unlink(){localStorage.removeItem('pinkmoney-code');code='';keys=null;syncState='';shut();draw();toast('Disconnected. Your entries are still here.')},
  remind(){open({form:'remind',logOn:anyOn()?remind.log.on:true,logT:remind.log.t,saveOn:anyOn()?remind.save.on:true,saveT:remind.save.t,dow:String(remind.save.dow),debtOn:anyOn()?remind.debt.on:true,debtT:remind.debt.t,calOn:anyOn()?remind.cal.on:true})},
  async remtest(){try{const sub=await(await navigator.serviceWorker.ready).pushManager.getSubscription();await rpc('test_reminder',{ep:sub.endpoint});toast('A test is coming within a minute or two.')}catch{fail('Could not ask for a test. Check your internet.')}},
- debt(b){const id=b.dataset.id,d=S.debts[id];open({form:'debt',id,n:d.n,owed:plain(d.owed),day:d.day?String(d.day):''})},
- debtn(){open({form:'debt',nid:'d'+uid(),n:'',owed:'',day:''},'#f-n')},
+ debt(b){const id=b.dataset.id,d=S.debts[id];open({form:'debt',id,n:d.n,owed:plain(d.owed),due:d.due||firstDay(d.day),every:often(d)})},
+ debtn(){open({form:'debt',nid:'d'+uid(),n:'',owed:'',due:'',every:''},'#f-n')},
  debtpay(b){open(newEntry({c:'debt',b:b.dataset.id}),'#f-a')},
  debtx(){const id=draft.id;quick(()=>putSettings({debts:{[id]:{off:true}}}),()=>toast('Debt removed. Payments stay in your history.',()=>putSettings({debts:{[id]:{off:false}}})))},
  pot(b){const id=b.dataset.id,g=S.goals[id];open({form:'pot',id,n:g.n,i:g.i,amount:plain(g.amount),start:plain(g.start),date:g.date||''})},
