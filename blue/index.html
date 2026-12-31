@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-offline><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-J8sVJEDAlJTv7aguP/43TXK7pOzYFjFRQnFjVaJrweU='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://uwqgkolixnzbasrkyzqg.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<html lang="en" data-offline><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FvTP3zcoPkt4NPVOUyH08S19kIk1UN5OG3RKwUUFGKY='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://uwqgkolixnzbasrkyzqg.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <title>What’s mine</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#9fd4f9">
@@ -707,7 +707,7 @@ function drawPw(){const v=live('vaults'),n=live('pw').length;
  ${locked().length?`<div class="empty"><p>Some passwords were saved with another passphrase.</p><button class="btn alt" data-act="unlock">Unlock those too</button></div>`:''}
  ${finder('pq','Search your passwords')}<div id="plist">${pwList()}</div><p class="soft small">This locks by itself after 3 minutes without a tap, or 2 minutes after you leave the app.</p></div>`}
 let planned='';
-function drawPlanner(){if(!PLAN.some(x=>x[0]==sub))sub='cal';if(sub=='diet'&&document.activeElement?.id=='swap')return;
+function drawPlanner(){if(!PLAN.some(x=>x[0]==sub))sub='cal';
  const key=sub+(sub=='pw'?[...unlocked.keys()].join()+locked().length+!!live('vaults').length:'');
  /* while someone is searching, only the list under the box changes */
  if(key==planned&&sub=='notes'&&$('#nlist')){$('#nlist').innerHTML=noteList();return}
@@ -785,6 +785,7 @@ FORMS.copy=()=>head('Back up or move my entries')+`<div style="display:grid;gap:
  <div style="display:grid;gap:12px"><h2>Bring entries in</h2><p>Pick a backup file, or paste what you copied. Entries you already have are not added twice.</p><input id="f-file" type="file" accept=".txt,.json,text/plain,application/json" aria-label="Backup file"><textarea id="f-text" data-f="text" rows="3" placeholder="Paste here" aria-label="Paste your copied entries">${esc(draft.text)}</textarea></div>`+foot('Bring them in');
 const area=(f,l,x='')=>`<label>${l}<textarea id="f-${f}" data-f="${f}" ${x}>${esc(draft[f])}</textarea></label>`;
 const pick=(f,l,o)=>`<label>${l}<select id="f-${f}" data-f="${f}">${o.map(([v,t])=>`<option value="${v}" ${String(draft[f])==String(v)?'selected':''}>${t}</option>`).join('')}</select></label>`;
+if(DIET)FORMS.dishes=()=>head('Choose a dish')+`<p class="soft">For ${weekName(dietWeek).toLowerCase()}. Each one makes ${MEALS} small bowls, and your grocery list follows it.</p>`+KINDS.map(([g,t])=>`<div><h2>${t}</h2>${Object.entries(MENU).filter(x=>x[1][3]==g).map(([id,[x,y]])=>`<button type="button" class="set" data-act="dish" data-id="${id}" aria-pressed="${id==mealOf(dietWeek)}"><span class="ic">${ico(id==mealOf(dietWeek)?'check':'restaurant')}</span><span><b>${x[0]}</b><br><span class="soft small">${kcal(x)+kcal(y)} calories, ${protein(id)} g protein, ${esc(cash(listCost(id)))}</span></span>${ico('chevron_right')}</button>`).join('')}</div>`).join('')+'<p class="soft small">All numbers are estimates.</p><p class="err" role="alert" hidden></p>';
 FORMS.note=()=>head(draft.old?'Note':'New note')+fld('t','Title','maxlength="120" placeholder="Optional"')+area('b','Note','rows="9" maxlength="20000"')+tick('pin','Keep it at the top')+foot('Save note')+(draft.old?'<button type="button" class="link" data-act="notex">Delete this note</button>':'<p class="soft small">It is also saved when you close this.</p>');
 FORMS.event=()=>{const d=draft;return head(d.old?'Change event':'New event')+fld('t','What is it?','maxlength="120" placeholder="Like Dentist or Pay rent"')+(d.all?fld('d','Date','type="date" required'):`<div class="two">${fld('d','Date','type="date" required')}${fld('h','Time','type="time"')}</div>`)+tick('all','All day')
  +`<div class="two">${pick('r','Repeat',[['','Does not repeat'],['day','Every day'],['week','Every week'],['month','Every month'],['year','Every year']])}${pick('a','Notify me',d.all?[[-1,'No notification'],[0,'That day, 8 AM'],[1440,'The day before, 8 AM'],[2880,'2 days before'],[10080,'A week before']]:[[-1,'No notification'],[0,'When it starts'],[10,'10 minutes before'],[30,'30 minutes before'],[60,'1 hour before'],[180,'3 hours before'],[1440,'The day before'],[10080,'A week before']])}</div>`
@@ -876,6 +877,8 @@ async function quick(f,msg){if(busy)return;busy=true;try{await f();shut();msg()}
 const ACT={
  plus(){if(tab!='planner')return ACT.add();if(sub=='notes')return ACT.noten();if(sub=='cal')return ACT.eventn();if(sub=='diet')return ACT.groc();if(!live('vaults').length)return ACT.vaultn();unlocked.size?ACT.pwn():ACT.unlock()},
  groc(){open(newEntry({c:S.cats.groc&&!S.cats.groc.off?'groc':'food',a:plain(listCost(mealOf(dietWeek))),n:'Groceries for the week'}),'#f-a')},
+ dishes(){open({form:'dishes'})},
+ async dish(b){const p=b.dataset.id,w=weekId(dietWeek);if(busy)return;busy=true;try{await putThing('meals',w,{p});shut();draw();scrollTo(0,0);toast(`${weekName(dietWeek)}: ${MENU[p][0][0]}`)}catch{fail('Not saved. Try again.')}busy=false},
  dprev(){dietWeek=plus(dietWeek,-7);draw()},dnext(){dietWeek=plus(dietWeek,7);draw()},
  async tickIt(id,sel){try{await putThing('ticks',id,{on:!onTick(id)});draw();$(sel)?.focus({preventScroll:true})}catch{toast('Not saved. Try again.')}},
  gym(b){ACT.tickIt('m'+b.dataset.d.replace(/-/g,''),`#${tab} [data-act=gym][data-d="${b.dataset.d}"]`)},
@@ -953,7 +956,6 @@ $('#dlg').addEventListener('toggle',e=>{if(draft&&e.target.tagName=='DETAILS')dr
 $('#dlg').addEventListener('submit',e=>{e.preventDefault();submit()});
 $('#dlg').addEventListener('cancel',e=>{if(busy)e.preventDefault()});
 $('#dlg').addEventListener('change',async e=>{if(e.target.id!='f-file'||!e.target.files[0])return;const d=draft,t=await e.target.files[0].text();if(draft===d){d.text=t;$('#f-text').value=t}});
-document.addEventListener('change',e=>{if(e.target.id!='swap')return;const p=e.target.value;e.target.blur();putThing('meals',weekId(dietWeek),{p}).then(()=>{draw();toast('Meal changed')}).catch(()=>toast('Not saved. Try again.'))});
 document.addEventListener('input',e=>{if(e.target.id=='nq')$('#nlist').innerHTML=noteList();if(e.target.id=='pq')$('#plist').innerHTML=pwList()});
 ['q','fw','fc'].forEach(i=>$('#'+i).addEventListener('input',()=>ready&&drawHistory()));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ready)draw()});
