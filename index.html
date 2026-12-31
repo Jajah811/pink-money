@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-offline><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RQT9TISB19J3cStTXgpBzudN17PdH6kjRiU/pI3k0RU='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://uwqgkolixnzbasrkyzqg.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<html lang="en" data-offline><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tRN5BAo90ONgkmIJ4epWhJKqK9iWoubwE5wwx8tUz0s='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://uwqgkolixnzbasrkyzqg.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <title>What’s mine</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffb3cf">
@@ -212,6 +212,7 @@ nav .plus .i{font-size:32px}
 .buy{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;min-height:50px;padding:6px 0;border-bottom:1.5px solid var(--line)}.buy .n{font-weight:700}
 .box{width:28px;height:28px;border-radius:9px;border:2px solid var(--soft);display:grid;place-items:center}.buy[aria-pressed=true] .box{background:var(--hot);border-color:var(--hot);color:var(--onhot)}.box .i{font-size:20px}.buy[data-act=buy][aria-pressed=true] .n{text-decoration:line-through}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:44px;padding:0 14px;border-radius:22px;background:var(--tint);font-weight:700;font-size:15px}.chips [aria-pressed=true]{background:var(--hot);color:var(--onhot)}
+.vid{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 4px}.vid a{text-decoration:none}.vid p{flex-basis:100%}
 .how{margin:8px 0 0;padding-left:22px;display:grid;gap:8px}.how li::marker{font-weight:800;color:var(--hot)}
 .gapped h2{margin-bottom:6px}
 .back{display:flex;align-items:center;gap:2px;font-weight:800;min-height:44px;margin:-8px 0 4px -6px;padding-right:12px}
@@ -768,8 +769,70 @@ const span=m=>{const e=plus(m,6);return`${show(m,{month:'short',day:'numeric'})}
 const weekName=m=>{const n=gap(monday(today()),m)/7;return n==0?'This week':n==1?'Next week':n==-1?'Last week':span(m)};
 const gymRow=()=>{const days=Array.from({length:7},(_,i)=>plus(dietWeek,i)),t=today(),mon=t.slice(0,7),n=live('ticks').filter(([k,v])=>v.on&&k.startsWith('m'+mon.replace('-',''))).length;
  return`<div><h2>Did I work out?</h2><div class="gym">${days.map(d=>{const y=onTick('m'+d.replace(/-/g,''));return`<button data-act="gym" data-d="${d}" aria-pressed="${y}" ${d>t?'disabled':''} class="${d==t?'now':''}" aria-label="${esc(show(d,{weekday:'long',month:'long',day:'numeric'}))}, ${y?'worked out':'not ticked'}"><small>${esc(show(d,{weekday:'short'}))}</small>${y?ico('check'):`<b>${Number(d.slice(8))}</b>`}</button>`}).join('')}</div><p class="soft" style="margin-top:8px">${n?`${n} ${n==1?'day':'days'} so far in ${esc(show(t,{month:'long'}))}.`:'Tap a day when you have worked out. Rest days count as taking care of yourself too.'}</p></div>`};
+/* one real video per dish: 'tiktok-user id' or [youtube id, channel]; ~ or 1 means a similar dish, not the same one. No entry: search only */
+const VIDEO={cabbagesoup:'benjixavier 7624272959791779086',
+ rolls:'myskitchenph_ 7235220170745203974',
+ stirfry:'jackiestarpenuliar 7194393665622560026',
+ soup:'melmelbourne_ 7506076887651716360',
+ repolyo:'ilhanm.a 7265084883322621216',
+ caulirice:'maxiskitchen 7322153623817932075',
+ chickenrolls:'onehappybite 7492484491294838062 ~',
+ eggroll:'britscookin 7463612977703292190',
+ sayotepork:'recipesbyjas 7384967108620291336',
+ giniling:'hungrymomcookingph 7272281755313360134',
+ tokwa:'cookingforpeanuts 7238033298390371626',
+ tinola:'panlasangpinoyog 7393140841818246418',
+ monggo:'iamjammanalo 7247025792021024006',
+ tilapia:'jfgs4cooking 7524882378641263902 ~',
+ adobo:'andy_cooks 7376602537434172689',
+ pancake:'thetwoeggz 7417615842843577630',
+ tomatoegg:'featrmedia 7638591538926275861',
+ ampalaya:'hungrycakes2x 7421697252227370271',
+ omelette:'diyaeatswell 7511879670954986775',
+ tokwasoup:'kelly.cooks 7463718387856772370',
+ tokwarolls:'sarasparkypark 7487596622885555498',
+ tokwapechay:'eatssnikki 7259991007737957638',
+ tokwasitaw:'lutonitams 7263383691869703430',
+ tokwaegg:'foodiechina888 7376278562040581394',
+ bolabola:'christy.cooks 7312657406964600106 ~',
+ eggsoup:'savourycookingwithgayani 7422299703758343430',
+ chickensitaw:'biteswithbri 7457550446262029598',
+ kalabasa:'krizkitch 7477074567056362782',
+ caulipatties:'thebalancednutritionist 7491313833278229806 ~',
+ torta:'collin.villapando 7415904001314557191',
+ mushtokwa:'itsbellskitchen 7244656183531851051',
+ mushchicken:'cookwithchay 7417674710269398302',
+ mushomelette:'haingpinoybykat 7329070438313676038',
+ pepperchicken:'johnnyhadac 7433547858101488926',
+ peppertokwa:'plantbasedonabudget 7482834042589580590',
+ pepperegg:'healthyishdani 7298680410094030122 ~',
+ mixchicken:'milknhoneynutrition 7434924390132862250 ~',
+ mixginiling:'itsmeharmon 7265263433380154630',
+ mixtokwa:'lengluicooks 7301282440138607874 ~',
+ chopsuey2:'panlasangpinoyog 7561603990853553429 ~',
+ caulisoup:['_PF1GkW5U_4','Skinny Spatula'],
+ tokwacauli:['2MuJPU6GaEM','Cooking Light'],
+ tokwamonggo:['urUBhc05jpE','Waray In Germany'],
+ tunapatties:['PwboTs6PKyI','Cooking with Nana'],
+ mixtuna:['ym0Ioo7wiDQ','Emily and Son',1],
+ stuffedpepper:['3TRhBMvdTnY','MrsLinsKitchen'],
+ tunapechay:['fZj0Y7C2DRw','Jubaina Sappayani'],
+ baketilapia:['esDmjjnWi-c','Kawaling Pinoy',1],
+ pepperpork:['2Ln2QEsXcoI','Chef Ben Gardener'],
+ mushsoup:['LghmUFgEAEo','OldManCooking',1],
+ squash:['vVdwvRH8GhA','Manay Ems Cuisine'],
+ tokwapatties:['_shhKdIjyK0','LISAVLOG8',1],
+ mixegg:['mny-w7QAQR8','Amore Vlog'],
+ sitawpork:['piaoeDyW3Mk','Luto ni Chef Lora'],
+ tokwaginiling:['7ZgiAao52c0','Melissa Migriño'],
+ mushrolls:['_ZsEueFFgEU','Sikfan Kitchen'],
+ chopsuey:['IwsX8DzEf-o','Morgane Recipes'],
+ chickenpechay:['OOqq3eSLIvc','Tablelicious']};
+const video=id=>{const v=VIDEO[id];if(!v)return null;if(typeof v!='string')return{url:'https://www.youtube.com/watch?v='+v[0],on:'YouTube',by:v[1],near:!!v[2]};const[u,n,s]=v.split(' ');return{url:`https://www.tiktok.com/@${u}/video/${n}`,on:'TikTok',by:'@'+u,near:!!s}};
+const out=(u,c,t)=>`<a class="${c}" href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`;
+const guide=k=>{const v=video(k),q=encodeURIComponent(MENU[k][0][0]+' recipe');return`<div class="vid">${v?out(v.url,'btn',`Watch on ${v.on}`):''}${out('https://www.tiktok.com/search?q='+q,'btn alt','Search TikTok')}<p class="soft small">${v?`${v.near?'A similar dish':'Video'} by ${v.by}. Amounts there can differ, so use your grocery list and the oil in these steps. `:'No matching video yet, so this searches for the dish. '}Videos need internet, the steps below do not.</p></div>`};
 function drawDiet(){const k=mealOf(dietWeek),[main,side,freeze]=MENU[k],a=kcal(main),b=kcal(side),wid=weekId(dietWeek),list=basket(k),cost=listCost(k),got=f=>onTick('g'+wid.slice(1)+f),m=dietWeek.slice(0,7),weeks=monthLists(m),plan=weeks.reduce((s,w)=>s+listCost(mealOf(w)),0),spent=S.cats.groc?catSum('groc',m):0;
- const dish=(d,c,t)=>`<div><h2>${d[0]}</h2><p class="soft">${t}, about ${c} calories a serving</p><ol class="how">${d[3].map(x=>`<li>${x}</li>`).join('')}</ol></div>`;
+ const dish=(d,c,t,v='')=>`<div><h2>${d[0]}</h2><p class="soft">${t}, about ${c} calories a serving</p>${v}<ol class="how">${d[3].map(x=>`<li>${x}</li>`).join('')}</ol></div>`;
  return`<div class="body" style="gap:14px"><div class="mon" style="margin-left:-10px"><button data-act="dprev" aria-label="Week before">${ico('chevron_left')}</button><h2>${esc(weekName(dietWeek))}</h2><button data-act="dnext" aria-label="Week after">${ico('chevron_right')}</button></div>
  <div class="sum" style="margin:0"><span><b style="font-size:19px">${main[0]}</b><br>with ${side[0].toLowerCase()}<br><span class="soft small">${esc(span(dietWeek))}</span></span><div class="facts" style="gap:12px 14px"><div><span class="soft">Each, about</span><span class="num">${a+b} calories</span></div><div><span class="soft">Protein, about</span><span class="num">${protein(k)} g</span></div><div><span class="soft">Makes</span><span class="num">${MEALS} small bowls</span></div><div><span class="soft">Groceries, about</span><span class="num">${esc(cash(cost))}</span></div></div><p class="small">${goodIn(k)}</p><button class="btn" style="justify-self:start" data-act="dishes">Choose another dish</button></div></div>
  <div class="body cols" style="padding-top:0"><div style="display:grid;gap:28px;align-content:start">${gymRow()}
@@ -777,7 +840,7 @@ function drawDiet(){const k=mealOf(dietWeek),[main,side,freeze]=MENU[k],a=kcal(m
  <button class="btn alt" style="margin-top:14px" data-act="groc">${ico('add')}Add to my expenses</button></div>
  <div><h2>Grocery money for ${esc(show(m,{month:'long'}))}</h2><p style="margin-top:6px"><span class="num" style="font-size:24px">${esc(cash(spent))}</span> <span class="soft">spent of ${esc(cash(GROCERY))}</span></p><div class="meter"><span style="width:${Math.min(100,spent/GROCERY*100)}%"></span></div>
  <p>${spent>GROCERY?`That is ${esc(cash(spent-GROCERY))} over. `:''}The ${weeks.length} weekly lists this month come to about ${esc(cash(plan))}, plus around ${esc(cash(PANTRY))} for oil, soy sauce and salt.${GROCERY-plan-PANTRY>=1e4?` That leaves about ${esc(cash(GROCERY-plan-PANTRY))} for fruit or more eggs.`:''}</p></div></div>
- <div style="display:grid;gap:28px;align-content:start">${dish(main,a,freeze?'Cook once for the week':'Cook in two halves')}${dish(side,b,'Side')}
+ <div style="display:grid;gap:28px;align-content:start">${dish(main,a,freeze?'Cook once for the week':'Cook in two halves',guide(k))}${dish(side,b,'Side')}
  <div><h2>Keeping it safe</h2><p style="margin-top:6px">${freeze?'Cooked food lasts 3 to 4 days in the fridge. Keep 3 servings there and freeze the other 2 on the day you cook. Move one to the fridge the night before, and heat it until it steams.':'Cooked food lasts 3 to 4 days in the fridge, and this dish does not freeze well. Cook half of this now and the other half on the fourth day.'} Make the side fresh, a small handful at a time.</p></div>
  <p class="soft small">This is one light meal a day for ${MEALS} days, not your food for the whole day. Eat your other meals too, with protein and vegetables, and slow weight loss is easier to keep. Prices, calories and protein are estimates.</p></div></div>`}
 const dietCard=()=>{const[x,y]=MENU[mealOf(monday(today()))],id='m'+today().replace(/-/g,''),on=onTick(id);return`<div class="sum" style="margin:0"><button class="row" style="text-align:left;width:100%" data-go="planner" data-sub="diet"><span><span class="soft small">This week’s dish</span><br><b>${x[0]}</b></span>${ico('chevron_right')}</button><button class="buy" style="border:0;padding:0" data-act="gym" data-d="${today()}" aria-pressed="${on}"><span class="box">${on?ico('check'):''}</span><span class="n">I worked out today</span></button></div>`};
