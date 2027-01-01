@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-offline><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NuEoxpWNKBujscxn15Y2gnX7ezlpOCN2F3L6sMUN/cQ='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://uwqgkolixnzbasrkyzqg.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<html lang="en" data-offline><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rp+yIAr70E8OcrUV7Kmj4SEYgnHSHg3vmPlrgkpNXHI='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://uwqgkolixnzbasrkyzqg.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <title>What’s mine</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffb3cf">
@@ -217,7 +217,7 @@ nav .plus .i{font-size:32px}
 .ate{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:10px;align-items:center;min-height:52px;border-bottom:1.5px solid var(--line);overflow-wrap:anywhere}.chips .i{font-size:18px;vertical-align:-4px;margin-right:4px}.sum .chips button{background:var(--bg)}
 .tot{margin:8px 0}.tot div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1.5px solid var(--line)}.tot dd{margin:0;flex:none}
 .line{display:grid;gap:12px;background:var(--panel);border-radius:18px;padding:14px}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
-.fbar{max-width:560px}.sum .btn.alt{background:var(--bg)}
+.fbar{max-width:560px}.plan{padding:10px 0;border-bottom:1.5px solid var(--line)}.plan small{grid-column:2/4;font-size:14px;color:var(--soft)}.plan .t{margin-top:4px}.over{color:var(--hot);font-weight:700}.sum .btn.alt{background:var(--bg)}
 .gapped h2{margin-bottom:6px}
 .back{display:flex;align-items:center;gap:2px;font-weight:800;min-height:44px;margin:-8px 0 4px -6px;padding-right:12px}
 .hub{display:grid;gap:14px}
@@ -391,6 +391,7 @@ const THING={
  notes:v=>({t:str(v.t,120),b:str(v.b,20000),pin:!!v.pin}),
  events:v=>isDay(v.d)&&{t:str(v.t,120),d:v.d,h:/^([01]\d|2[0-3]):[0-5]\d$/.test(v.h)?v.h:'',n:str(v.n,500),r:['day','week','month','year'].includes(v.r)?v.r:'',a:Number.isInteger(v.a)&&v.a>=0&&v.a<=40320?v.a:-1},
  vaults:v=>isB64(v.s,100)&&isB64(v.iv,100)&&isB64(v.k,200)&&Number.isInteger(v.n)&&v.n>=1e5&&v.n<=5e6&&{s:v.s,n:v.n,iv:v.iv,k:v.k},
+ plan:v=>Number.isSafeInteger(v.a)&&v.a>=0&&v.a<=1e11&&{a:v.a},
  ticks:v=>({on:!!v.on}),meals:v=>okId(v.p)&&{p:v.p},
  ate:v=>isDay(v.d)&&Number.isInteger(v.c)&&v.c>0&&v.c<=9999&&{d:v.d,n:str(v.n,80),c:v.c,...Object.fromEntries(['g','p','f'].map(k=>[k,Number.isInteger(v[k])&&v[k]>0&&v[k]<=9999?v[k]:0]))},
  dishes:v=>str(v.n,80).trim()&&typeof v.i=='string'&&v.i.length<=20000&&Array.isArray(rowsOf(v.i))&&{n:str(v.n,80),s:Math.min(30,Math.max(1,whole(v.s))),z:!!v.z,o:Math.min(50,Math.max(0,Number(v.o)||0)),t:str(v.t,10000),l:okLink(v.l),i:v.i},
@@ -645,6 +646,7 @@ function drawHome(){
  <div class="body cols"><div>${monthBar()}
  <div class="flow"><div><span class="soft">Money in</span><span class="num" style="color:var(--in)">${esc(cash(sum(m.filter(e=>e.t=='in'))))}</span></div><div><span class="soft">Money out</span><span class="num">${esc(cash(sum(out)))}</span></div></div>
  ${rows.length?rows.map(([c,a])=>`<button class="bar" data-act="cat" data-c="${esc(c)}">${ico(cat(c).i)}<span class="name">${esc(cat(c).n)}</span><span class="num">${esc(cash(a))}</span><span class="t"><span style="width:${a/max*100}%"></span></span></button>`).join(''):`<div class="empty"><p>No spending written down for ${esc(show(month,{month:'long'}))}. Add an expense and you will see where your money goes here.</p><button class="btn alt" data-act="add">${ico('add')}Add an expense</button></div>`}
+ <button class="sum" data-go="moveout" data-sub="budget"><span style="display:flex;gap:10px;align-items:center">${ico('payments')}<b>My monthly budget</b></span>${salary()?(q=>{const l=q.L.filter(x=>x.id!='save'),a=l.reduce((s,x)=>s+x.a,0),u=l.reduce((s,x)=>s+x.spent,0);return`<span><span class="num" style="font-size:20px">${esc(cash(Math.abs(a-u)))}</span> <span class="soft">${a<u?'over':'left to spend'} in ${esc(show(today(),{month:'long'}))}</span></span>`})(budget()):'<span class="soft">See how much of your salary to put where.</span>'}</button>
  ${S.cats.parents.off?'':`<button class="sum" data-act="cat" data-c="parents"><span style="display:flex;gap:10px;align-items:center">${ico(S.cats.parents.i)}<b>${esc(S.cats.parents.n)}</b></span>${threeSums('parents')}</button>`}</div>
  <div style="display:grid;gap:28px">${soon.length?`<div><div class="row"><h2>Coming up</h2><button class="link" data-go="planner" data-sub="cal">Calendar</button></div>${soon.map(x=>plan1(x,1)).join('')}</div>`:''}${DIET?dietCard():''}<button class="mini" data-go="moveout" data-sub="house">${house(p.part,'Move-out house')}<span style="padding-bottom:12px"><b>${S.goal.amount?'Moving out':'Plan your move'}</b><br>${S.goal.amount?`<span class="num">${esc(cash(p.saved))}</span> <span class="soft">of ${esc(cash(S.goal.amount))}</span>`:'<span class="soft">Set how much you want to save</span>'}</span></button>
  ${pots().filter(([k,g])=>g.amount||b[k]).length?`<div>${pots().filter(([k,g])=>g.amount||b[k]).map(([k,g])=>`<button class="bar" data-go="moveout" data-sub="goals">${ico(g.i)}<span class="name">${esc(g.n)}</span><span class="num">${esc(cash(b[k]))}</span><span class="t"><span style="width:${g.amount?Math.max(0,Math.min(100,b[k]/g.amount*100)):0}%"></span></span></button>`).join('')}</div>`:''}
@@ -670,6 +672,54 @@ const potCard=([id,g],b)=>{const v=b[id]||0,has=g.amount>0,left=Math.max(0,g.amo
  <div class="row"><span><span class="num" style="font-size:22px">${esc(cash(v))}</span>${has?` <span class="soft">of ${esc(cash(g.amount))}</span>`:''}</span><button class="btn alt" data-act="potin" data-id="${esc(id)}">${ico('add')}Put in</button></div>${has?`<div class="meter" style="margin:4px 0 0"><span style="width:${Math.max(0,Math.min(100,v/g.amount*100))}%"></span></div>`:''}</div>`};
 const subTop=(back,t,x='')=>`<div class="top"><button class="back" data-act="back">${ico('chevron_left')}${back}</button><h1>${t}</h1>${x}</div>`;
 const backTo=`<button class="back" data-act="back">${ico('chevron_left')}Savings</button>`;
+/* ---------- the salary, shared out over the month ---------- */
+/* group and share of take-home pay to start from, when there is no full month of spending to go by */
+const SHARE={bills:['need',.1],load:['need',.03],ride:['need',.1],health:['need',.03],parents:['give',.1],church:['give',.03],fam:['give',.02],self:['fun',.03],shop:['fun',.04],fun:['fun',.04],other:['fun',.05]};
+const PARTS=[['need','Needs'],['own','My own categories'],['give','Family and church'],['save','Savings'],['fun','Fun and the rest']];
+const planId=id=>id=='debt'?id:'c'+id;
+const setFor=id=>{const v=rawT.plan?.[id];return v&&!v.x&&Number.isSafeInteger(v.a)?v.a:null},salary=()=>setFor('pay')||0;
+const bowl2=()=>to50(dishCost('ginmonggo')/bowls('ginmonggo')*365/12);
+const to50=c=>Math.round(c/5000)*5000;
+/* spending from cash and card only: what comes out of a savings goal was already counted when it was saved */
+const spentOn=(l,m)=>E.reduce((s,e)=>e.t=='out'&&l.includes(e.c)&&!isSaved(e.w)&&e.d.startsWith(m)?s+e.a:s,0);
+/* up to 3 full months, never the first one, because it may have started halfway */
+const fullMonths=()=>{const now=today().slice(0,7),f=E.reduce((a,e)=>e.d<a?e.d:a,today()).slice(0,7),l=[];for(let i=1;i<=3;i++){const m=monthOff(now,-i);if(m>f)l.push(m)}return l};
+/* what one debt needs this month: [amount, guessed] */
+function debtMonth(id,d){const now=today().slice(0,7),pays=E.filter(e=>e.t=='out'&&e.b==id),left=owing([id,d])+pays.reduce((s,e)=>e.d.startsWith(now)?s+e.a:s,0),r=often(d);if(!left)return[0,false];
+ if(d.due&&!r)return[Math.min(left,Math.ceil(left/(d.due.slice(0,7)<=now?1:monthsLeft(d.due))/100)*100),false];
+ const last=pays.find(e=>!e.d.startsWith(now))||pays[0],times={week:52/12,'2week':26/12,half:2,month:1,year:1/12}[r]||1;
+ return last?[Math.min(left,Math.round(last.a*times/100)*100),false]:[Math.min(left,Math.ceil(left/12/5000)*5000),true]}
+function budget(){const P=salary(),now=today().slice(0,7),full=fullMonths(),L=[],push=(id,g,n,i,guide,why,own,spent)=>L.push({id,g,n,i,guide,why,own,spent,a:own??guide});
+ const ds=debts().map(x=>[x[1].n,...debtMonth(...x)]).filter(x=>x[1]),owe=ds.reduce((s,x)=>s+x[1],0),food=foodMoney(),loose=[];
+ push('food','need','Food and groceries','restaurant',food,food<(HIS?325000:225000)?`The food budget on your Diet page. This buys less than ${WHO} should eat. About ${cash(bowl2())} more adds a second bowl each night`:'The food budget on your Diet page',null,spentOn(['food','groc'],now));
+ if(!S.cats.debt?.off||owe)push('debt','need','Debts','receipt_long',owe,!ds.length?'Nothing on your debts list':ds.some(x=>x[2])?'A guess: what you owe, spread over 12 months. Put in what you really pay':'From your debts list',setFor('debt'),spentOn(['debt'],now));
+ for(const[id,c]of cats('out')){if(['food','groc','debt'].includes(id))continue;const[g,part]=SHARE[id]||['own',0],usual=full.length?to50(full.reduce((s,m)=>s+spentOn([id],m),0)/full.length):0;
+  push(id,g,id=='other'?c.n+' and surprises':c.n,c.i,usual,usual?'What you usually spend':part?`About ${part*100}% of your salary`:'Tap to set an amount',setFor('c'+id),spentOn([id],now));if(!usual&&part)loose.push([L.at(-1),part])}
+ /* when the needs already take a lot, the starting shares get smaller so that about 20% can still be saved */
+ const sure=L.reduce((s,l)=>s+l.guide,0),parts=loose.reduce((s,x)=>s+x[1],0),k=parts?Math.max(.3,Math.min(1,(P*.8-sure)/(P*parts))):1;
+ for(const[l,part]of loose){l.guide=to50(P*part*k);if(k<.99)l.why=`About ${Math.round(part*k*1000)/10}% of your salary, to leave room for savings`;l.a=l.own??l.guide}
+ const need=suggest(),used=L.reduce((s,l)=>s+l.a,0),room=Math.max(0,P-used),want=Math.max(need,to50(P*.2)),fit=Math.floor(Math.min(room,want)/5000)*5000,own=S.monthly.amount||null;
+ push('save','save','Savings','savings',fit,fit<want?'What is left after everything else':need>to50(P*.2)?'What your goals need each month':'20% of your salary',own,Math.max(0,monthSaved(now).net));
+ const all=used+L.at(-1).a;return{P,L,need,all,left:P-all,save:L.at(-1).a}}
+const planRow=l=>{const over=l.spent-l.a,keep=l.id=='save',note=[l.own!=null&&l.own!=l.guide?`Your own amount. The guide says ${cash(l.guide)}`:l.why,l.spent?`${cash(l.spent)} ${keep?'saved':'spent'}${over>0?`, ${cash(over)} ${keep?'extra':'over'}`:''}`:''].filter(Boolean).join('. ');
+ return`<button class="bar plan" data-act="fline" data-id="${esc(l.id)}">${ico(l.i)}<span class="name">${esc(l.n)}</span><span class="num">${esc(cash(l.a))}</span><small>${esc(note)}.</small>${l.a||l.spent?`<span class="t"><span style="width:${l.a?Math.min(100,l.spent/l.a*100):100}%${l.spent?'':';min-width:0'}"></span></span>`:''}</button>`};
+/* does the move-out date still work with what this budget can save */
+function savesTalk(b){const g=S.goal,p=plan(),name=d=>show(d,{month:'long',year:'numeric'});
+ if(!b.need)return g.amount&&!p.left?'Your move-out money is complete.':`You have no savings goal with an amount and a date yet. Set your move-out goal, and this shows if your salary can reach it in time.</p><button class="btn alt" data-act="goal">Set my goal</button><p>`;
+ if(b.save>=b.need)return`Your savings goals need about ${esc(cash(b.need))} a month to be on time. This budget covers that.`;
+ const at=g.amount&&p.left&&b.save>0?plus(today(),Math.min(36500,Math.ceil(p.left/b.save*30.44))):'';
+ return`<b>Your savings goals need about ${esc(cash(b.need))} a month to be on time. This budget saves ${esc(cash(b.save))}, so it is ${esc(cash(b.need-b.save))} short.</b>${at?` If all of it goes to moving out, you would have the full amount around ${esc(name(at))}${g.date&&at>g.date?`, not ${esc(name(g.date))}`:''}.`:''} You can move the date, make the goal smaller, or put less in other parts.</p><button class="btn alt" data-act="goal">Change my goal</button><p>`}
+function drawBudget(){const P=salary();
+ if(!P)return subTop('Savings','My monthly budget')+`<div class="body"><div class="empty"><h2>Share out your salary</h2><p>Type what you get in a month. You then see a suggested amount for food, debts, bills, family, savings and the rest. You can change every one.</p><button class="btn" data-act="fpay">Put in my salary</button></div></div>`;
+ const b=budget(),pc=g=>Math.round(b.L.filter(l=>g.includes(l.g)).reduce((s,l)=>s+l.a,0)/P*100),fun=b.L.filter(l=>l.g=='fun').reduce((s,l)=>s+l.a,0),out=b.L.filter(l=>l.id!='save'),spent=out.reduce((s,l)=>s+l.spent,0);
+ return subTop('Savings','My monthly budget',`<div class="row fbar" style="margin-top:6px"><span>Salary<br><span class="num" style="font-size:32px">${esc(cash(P))}</span></span><button class="btn pale" data-act="fpay">Change</button></div>`)
+ +`<div class="body cols" id="share"><div><div class="facts"><div><span class="soft">Planned</span><span class="num">${esc(cash(b.all))}</span></div><div><span class="soft">${b.left<0?'Over your salary':'Not planned yet'}</span><span class="num ${b.left<0?'over':''}">${esc(cash(Math.abs(b.left)))}</span></div><div><span class="soft">Spent in ${esc(show(today(),{month:'long'}))}</span><span class="num">${esc(cash(spent))}</span></div><div><span class="soft">Saved so far</span><span class="num">${esc(cash(Math.max(0,monthSaved(today().slice(0,7)).net)))}</span></div></div>
+ ${b.left<0?`<p class="over" style="margin-top:16px">This plan is ${esc(cash(-b.left))} more than your salary, so it cannot work yet.</p><p>${fun?`Start with Fun and the rest, which has ${esc(cash(fun))}. `:''}Please do not take it from food.</p>`:b.left>=5000?`<p style="margin-top:16px">${esc(cash(b.left))} has no place yet. ${foodMoney()<b.P*.15?`Food is the best first place for it. `:''}Keep the rest for surprises, or add it to savings.</p>`:''}
+ <div class="sum"><h2>Can I reach my savings goals?</h2><div style="display:grid;gap:10px;justify-items:start"><p>${savesTalk(b)}</p></div></div>
+</div>
+ <div style="display:grid;gap:26px">${PARTS.map(([g,t])=>{const l=b.L.filter(x=>x.g==g);return l.length?`<div><div class="row"><h2>${t}</h2><span class="num">${esc(cash(l.reduce((s,x)=>s+x.a,0)))}</span></div>${l.map(planRow).join('')}</div>`:''}).join('')}
+ <div><h2>How it compares</h2><p style="margin-top:6px">A common guide is 50% for needs, 30% for wants and 20% for savings. Yours is ${pc(['need'])}% for needs, ${pc(['give','fun','own'])}% for family, fun and the rest, and ${pc(['save'])}% for savings. It does not have to match.</p></div>
+ <div><p class="soft small">Tap any line to change it. When you raise one, the suggested savings go down. Rent or something else missing? Add it as a category.</p><button class="btn alt" style="margin-top:12px" data-act="catn" data-k="out">${ico('add')}Add a category</button></div></div></div>`}
 /* the savings page: the total, and one card for each sub-page */
 function drawHub(){const b=balances(),p=plan(),g=S.goal,all=Object.keys(b).filter(isSaved).reduce((s,k)=>s+b[k],0),m=today().slice(0,7),x=monthSaved(m).net,target=S.monthly.amount||suggest(),gs=pots(),inGoals=gs.reduce((s,[k])=>s+(b[k]||0),0),need=gs.reduce((s,[,q])=>s+(q.amount||0),0),ds=debts(),left=ds.reduce((s,d)=>s+owing(d),0),owed=ds.reduce((s,d)=>s+d[1].owed,0);
  const card=(to,i,t,line,part)=>`<button data-go="moveout" data-sub="${to}"><span class="ic">${ico(i)}</span><b>${t}</b><span class="line">${line}</span>${part==null?'':`<span class="meter"><span style="width:${Math.max(0,Math.min(100,part*100))}%"></span></span>`}${ico('chevron_right')}</button>`;
@@ -677,6 +727,7 @@ function drawHub(){const b=balances(),p=plan(),g=S.goal,all=Object.keys(b).filte
  return`<div class="top split little"><div class="save"><h1>My savings</h1><p style="margin-top:6px">Everything I have saved</p><span class="num big">${esc(cash(all))}</span>
  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="addsave">${ico('add')}Add savings</button><button class="btn pale" data-act="use" data-id="">Use or take out</button></div></div>${house(p.part,'Move-out house')}</div>
  <div class="body"><div class="hub">
+ ${card('budget','payments','My monthly budget',salary()?(q=>`${of(q.P)} <span class="soft">${q.left<0?`planned over by ${esc(cash(-q.left))}`:'a month'}</span>`)(budget()):'<span class="soft">Share out your salary, with a guide</span>',null)}
  ${card('challenge','favorite',esc(show(m,{month:'long'}))+' challenge',target||x?of(x,target):'<span class="soft">Save any amount this month</span>',target?x/target:null)}
  ${card('house','cottage','Move-out house',g.amount?of(p.saved,g.amount):'<span class="soft">Set how much you need</span>',g.amount?p.part:null)}
  ${card('goals','directions_car','Saving for my future',gs.length?(need||inGoals?of(inGoals,need):`<span class="soft">${gs.length==1?esc(gs[0][1].n):gs.length+' goals'}</span>`):'<span class="soft">Add a goal, like your own car</span>',need?inGoals/need:null)}
@@ -696,7 +747,7 @@ function drawHouse(){
  <div class="facts" style="margin:8px 0 22px"><div><span class="soft">Move-out date</span><span class="num">${esc(show(g.date,{month:'short',day:'numeric',year:'numeric'}))}</span></div><div><span class="soft">Time left</span><span class="num">${late?'Passed':p.days<14?p.days+(p.days==1?' day':' days'):p.months+(p.months==1?' month':' months')}</span></div><div><span class="soft">Still to save</span><span class="num">${esc(cash(p.left))}</span></div><div><span class="soft">About each month</span><span class="num">${late||done?'—':esc(cash(Math.ceil(p.left/p.months/100)*100))}</span></div></div>
  ${p.avg>0&&!done?`<p style="margin-bottom:22px">At your usual ${esc(cash(Math.round(p.avg/100)*100))} a month, you finish around <b>${esc(show(plus(today(),Math.min(36500,Math.ceil(p.left/p.avg*30.44))),{month:'long',year:'numeric'}))}</b>.</p>`:''}</div>
  <div><h2>What you are building</h2><ul class="steps">${steps.map(([t,f])=>{const d=p.part>=f;return`<li class="${d?'done':''}"><span class="tick">${d?ico('check'):''}</span><span>${t}</span><span class="num">${esc(cash(Math.round(g.amount*f)))}</span></li>`}).join('')}</ul></div></div>`:''}`}
-const SAVINGS={challenge:()=>subTop('Savings','Monthly challenge')+`<div class="body">${challenge()}</div>`,house:drawHouse,
+const SAVINGS={budget:drawBudget,challenge:()=>subTop('Savings','Monthly challenge')+`<div class="body">${challenge()}</div>`,house:drawHouse,
  goals:()=>subTop('Savings','Saving for my future')+`<div class="body" id="dreams"><div><div class="pots">${(b=>pots().map(x=>potCard(x,b)).join(''))(balances())}</div><button class="btn alt" style="margin-top:16px" data-act="potn">${ico('add')}Add a savings goal</button></div></div>`,
  debts:()=>subTop('Savings','What I still owe',debts().length?`<p class="num" style="font-size:32px;margin-top:6px">${esc(cash(debts().reduce((s,x)=>s+owing(x),0)))}</p>`:'')+`<div class="body" id="owed">${nudge()}<div>${debts().length?`<div class="pots">${debts().map(debtCard).join('')}</div>`:'<p class="soft">Put in a debt and this counts it down each time you pay.</p>'}<button class="btn alt" style="margin-top:16px" data-act="debtn">${ico('add')}Add a debt</button></div></div>`};
 function drawMove(){$('#moveout').innerHTML=(Object.hasOwn(SAVINGS,sub)?SAVINGS[sub]:drawHub)()}
@@ -1142,6 +1193,8 @@ if(DIET)Object.assign(FORMS,{
    :fld('n','What did you eat?','maxlength="80"')+fld('c','Calories','inputmode="numeric"')+`<div class="two">${fld('p','Protein, grams','inputmode="decimal" placeholder="Optional"')}${fld('b','Fiber, grams','inputmode="decimal" placeholder="Optional"')}</div>`)
   +`<p id="eatsum" class="num" style="font-size:20px;white-space:normal" aria-live="polite">${eatSay()}</p>`+foot('Log it'),
  cgoal:()=>head('Daily calorie goal')+fld('v','Calories a day','inputmode="numeric" placeholder="Leave empty for no goal"')+`<p>Most adults need somewhere between 1,600 and 3,000 a day. It depends on your age, your body and how much you move. ${HIS?'Men often need 2,000 or more.':'For slow, steady weight loss, a little under what you need is enough.'}</p><p class="soft small">The lowest goal here is ${num(LOW)}, and that is already too low for many people. Ask a doctor or dietitian for your own number, and always if you are pregnant, have a health condition or have had a hard time with food.</p>`+foot('Save goal'),
+ fpay:()=>head('My salary')+amt('v','Salary each month')+'<p class="soft small">Use what really reaches you each month, after SSS, PhilHealth, Pag-IBIG and tax. If you are paid twice a month, add the two together.</p>'+foot('Save salary'),
+ fline:()=>{const l=budget().L.find(x=>x.id==draft.id);return head(draft.n)+amt('v','Amount each month')+(l&&draft.id!='food'?`<p>The guide says <b>${esc(cash(l.guide))}</b>. ${esc(l.why)}.</p>`:'')+(draft.id=='food'?'<p class="soft small">This is the same as the food budget on your Diet page, so your dishes follow it. If you have room, food is a good place to add more.</p>':draft.id=='save'?'<p class="soft small">This also becomes the goal of your monthly challenge.</p>':'')+foot('Save amount')+(l?.own!=null?'<button type="button" class="link" data-act="fguide">Use the guide</button>':'')},
  fbud:()=>head('My food budget')+money('v','For all your food in a month')+'<p class="soft small">The app then suggests dishes that fit. Weeks where you already picked a dish stay the same.</p>'+foot('Save budget')});
 /* what the open Log food form adds up to: name, grams, calories, protein, fiber */
 const eatMath=()=>{const d=draft,n=v=>Number(String(v??'').replace(/[^\d.]/g,''))||0;
@@ -1196,6 +1249,8 @@ const SAVE={
  async eat(d){const[n,g,c,p,f]=eatMath();if(d.k=='g'){if(!d.food)return'Choose a food first.';if(d.food=='label'&&!c&&g)return'Type the calories in 100 g from the label.';if(g<1||g>5000)return'Type the grams, from 1 to 5,000.'}if(!n)return'Say what it was.';if(c<1||c>9999)return'Check the numbers. This should come to at least 1 calorie and less than 10,000.';
   await putThing('ate','a'+uid(),{d:d.day,n,g,c,p:Math.min(p,9999),f:Math.min(f,9999)});toast(`${num(c)} calories logged`)},
  async cgoal(d){const v=d.v.replace(/[^\d.]/g,'');if(v&&!(Number(v)>=LOW))return`The lowest goal here is ${num(LOW)}. Eating less than that in a day is too little for ${WHO}.`;if(Number(v)>6000)return'Type a goal up to 6,000.';await putThing('meals','kcal',{p:String(Math.round(Number(v)||0))});toast(v?'Goal saved':'No goal set')},
+ async fpay(d){const v=cents(d.v);if(!(v>0&&v<=1e11))return'Type what you get in a month.';await putThing('plan','pay',{a:v});toast('Salary saved')},
+ async fline(d){if(!/\d/.test(d.v))return'Type an amount, or 0.';const v=cents(d.v);if(v>1e11)return'That amount is too big.';if(d.id=='food')return SAVE.fbud(d);if(d.id=='save'){if(!v)return'Type an amount, or tap Use the guide.';await putSettings({monthly:{amount:v}})}else await putThing('plan',planId(d.id),{a:v});toast('Amount saved')},
  async fbud(d){const v=cents(d.v);if(!(v>0&&v<=1e9))return'Type an amount for the month.';const w=monday(today()),id=weekId(w);
   /* the dish of this week stays, even when the new amount suggests others */
   if(!Object.hasOwn(MENU,rawT.meals?.[id]?.p||''))await putThing('meals',id,{p:mealOf(w)});
@@ -1276,6 +1331,9 @@ const ACT={
  rowadd(){const i=Math.max(-1,...draft.rows)+1,y=$('#dlg').scrollTop;newRow(draft,i);paint();$('#dlg').scrollTop=y;$('#f-rk'+i).focus()},
  rowx(b){draft.rows=draft.rows.filter(i=>i!=b.dataset.i);const y=$('#dlg').scrollTop;paint();$('#dlg').scrollTop=y;$('#dlg [data-act=rowadd]')?.focus({preventScroll:true})},
  recipex(){const id=draft.id,{u,x,...v}=rawT.dishes[id];quick(()=>dropThing('dishes',id),()=>{draw();toast('Recipe deleted',async()=>{await putThing('dishes',id,v);draw()})})},
+ fpay(){open({form:'fpay',v:plain(salary())},'#f-v')},
+ fline(b){const l=budget().L.find(x=>x.id==b.dataset.id);if(l)open({form:'fline',id:l.id,n:l.n,v:plain(l.a)||'0'},'#f-v')},
+ fguide(){const id=draft.id;quick(()=>id=='save'?putSettings({monthly:{amount:0}}):dropThing('plan',planId(id)),()=>toast('Back to the guide'))},
  fbud(){open({form:'fbud',v:plain(foodMoney())},'#f-v')},
  cgoal(){open({form:'cgoal',v:calGoal()?String(calGoal()):''},'#f-v')},
  dishes(b){open({form:'dishes',g:b?.dataset.g||''})},
